@@ -1,0 +1,13 @@
+{% autoescape off %}{{ headline|capfirst }} - action required
+
+{{ requester_name }} ({{ requester_role }}{% if requester_email %}, {{ requester_email }}{% endif %}) has submitted a request that is waiting for your approval.
+
+{% for label, value in details %}{{ label }}: {{ value }}
+{% endfor %}{% if submitted_at %}
+Submitted: {{ submitted_at }}
+{% endif %}
+Review it in the dashboard: {{ dashboard_url }}
+
+--
+TTU Lab Management System
+{% endautoescape %}
