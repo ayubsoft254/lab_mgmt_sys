@@ -10,6 +10,7 @@ db.sqlite3
 media/
 
 # Backup files
+backups/
 *.bak
 
 # If you are using PyCharm
