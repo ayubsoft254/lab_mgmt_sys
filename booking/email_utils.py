@@ -539,6 +539,30 @@ def _send_new_request_admin_email(kind, obj_id):
         connection.close()
 
 
+def send_booking_cancellation_emails_async(booking_ids, cancelled_by=None, reason=""):
+    """
+    Email students whose bookings were cancelled, after the DB transaction
+    commits, in a background thread (used when a lab session takes over a slot).
+    """
+    import threading
+    from django.db import transaction
+
+    booking_ids = list(booking_ids)
+
+    def _run():
+        from django.db import connection
+        from .models import ComputerBooking
+        try:
+            for booking in ComputerBooking.objects.filter(pk__in=booking_ids).select_related('computer__lab', 'student'):
+                send_booking_cancellation_email(booking, cancelled_by=cancelled_by, reason=reason)
+        except Exception as e:
+            logger.error(f"Failed to send booking cancellation emails: {e}")
+        finally:
+            connection.close()
+
+    transaction.on_commit(lambda: threading.Thread(target=_run, daemon=True).start())
+
+
 def notify_admins_new_request(kind, obj):
     """
     Email admins that a new booking/session request was submitted.
