@@ -4,639 +4,209 @@
 {% block title %}Book a Computer - {{ lab.name }}{% endblock %}
 
 {% block extra_head %}
-<style>
-    :root {
-        --ttu-green: #2c6e49;
-        --ttu-dark-green: #1e4c33;
-    }
-
-    /* ===== Main Container ===== */
-    .booking-container {
-        max-width: 100%;
-        margin: 0 auto;
-        padding: 1.5rem;
-    }
-
-    /* ===== Hero Section ===== */
-    .booking-hero {
-        background: linear-gradient(135deg, var(--ttu-green) 0%, var(--ttu-dark-green) 100%);
-        color: white;
-        padding: 2rem 1.5rem;
-        border-radius: 0.75rem;
-        margin-bottom: 2rem;
-        box-shadow: 0 4px 15px rgba(44, 110, 73, 0.2);
-        animation: slideInDown 0.6s ease-out;
-    }
-
-    .booking-hero h1 {
-        font-size: 2rem;
-        font-weight: 800;
-        margin-bottom: 0.5rem;
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-    }
-
-    .booking-hero p {
-        font-size: 1rem;
-        opacity: 0.95;
-        margin: 0;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-
-    /* ===== Content Layout ===== */
-    .booking-content {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 2rem;
-    }
-
-    @media (max-width: 1024px) {
-        .booking-content {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    /* ===== Form Card ===== */
-    .booking-form-card {
-        background: white;
-        border-radius: 0.75rem;
-        padding: 2rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-        border: 1px solid #e5e7eb;
-        animation: slideInUp 0.6s ease-out 0.1s backwards;
-    }
-
-    .booking-form-card h2 {
-        font-size: 1.5rem;
-        font-weight: 800;
-        color: #1f2937;
-        margin-bottom: 1.5rem;
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-    }
-
-    .booking-form-card h2 i {
-        color: var(--ttu-green);
-        font-size: 1.75rem;
-    }
-
-    /* ===== Form Groups ===== */
-    .form-group {
-        margin-bottom: 1.5rem;
-    }
-
-    .form-group label {
-        display: block;
-        font-weight: 700;
-        color: #374151;
-        margin-bottom: 0.5rem;
-        font-size: 0.95rem;
-    }
-
-    .form-group label i {
-        color: var(--ttu-green);
-        margin-right: 0.5rem;
-        font-size: 0.9rem;
-    }
-
-    .form-group input,
-    .form-group select {
-        width: 100%;
-        padding: 0.75rem;
-        border: 2px solid #e5e7eb;
-        border-radius: 0.5rem;
-        font-size: 0.95rem;
-        font-family: inherit;
-        transition: all 0.3s ease;
-        background-color: #f9fafb;
-    }
-
-    .form-group input:focus,
-    .form-group select:focus {
-        outline: none;
-        border-color: var(--ttu-green);
-        background-color: white;
-        box-shadow: 0 0 0 3px rgba(44, 110, 73, 0.1);
-    }
-
-    /* ===== Time Input Row ===== */
-    .form-row {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 1rem;
-    }
-
-    @media (max-width: 768px) {
-        .form-row {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    .form-row .form-group {
-        margin-bottom: 0;
-    }
-
-    /* ===== Selected Computer Info ===== */
-    .computer-info-banner {
-        background: linear-gradient(135deg, rgba(44, 110, 73, 0.1) 0%, rgba(44, 110, 73, 0.05) 100%);
-        border-left: 4px solid var(--ttu-green);
-        padding: 1rem;
-        border-radius: 0.5rem;
-        margin-bottom: 1.5rem;
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-    }
-
-    .computer-info-banner i {
-        font-size: 1.5rem;
-        color: var(--ttu-green);
-    }
-
-    .computer-info-banner-text h3 {
-        font-size: 0.95rem;
-        font-weight: 700;
-        color: var(--ttu-green);
-        margin: 0;
-    }
-
-    .computer-info-banner-text p {
-        font-size: 0.85rem;
-        color: #6b7280;
-        margin: 0.25rem 0 0 0;
-    }
-
-    /* ===== Errors ===== */
-    .form-errors {
-        background: #fee2e2;
-        border: 1px solid #fecaca;
-        border-radius: 0.5rem;
-        padding: 1rem;
-        margin-bottom: 1.5rem;
-        animation: slideInUp 0.3s ease-out;
-    }
-
-    .form-errors h3 {
-        font-size: 0.95rem;
-        font-weight: 700;
-        color: #991b1b;
-        margin: 0 0 0.5rem 0;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-
-    .form-errors h3 i {
-        font-size: 1.2rem;
-    }
-
-    .form-errors ul {
-        list-style: none;
-        padding: 0;
-        margin: 0;
-    }
-
-    .form-errors li {
-        color: #7f1d1d;
-        font-size: 0.9rem;
-        margin-bottom: 0.5rem;
-        display: flex;
-        align-items: flex-start;
-        gap: 0.5rem;
-    }
-
-    .form-errors li:before {
-        content: '•';
-        color: #991b1b;
-        font-weight: bold;
-        margin-top: 0.2rem;
-    }
-
-    .form-errors li:last-child {
-        margin-bottom: 0;
-    }
-
-    /* ===== Field Errors ===== */
-    .field-error {
-        color: #dc2626;
-        font-size: 0.85rem;
-        margin-top: 0.5rem;
-        display: flex;
-        align-items: center;
-        gap: 0.25rem;
-    }
-
-    .field-error i {
-        font-size: 0.75rem;
-    }
-
-    .form-group input.error,
-    .form-group select.error {
-        border-color: #dc2626;
-        background-color: #fef2f2;
-    }
-
-    /* ===== Form Actions ===== */
-    .form-actions {
-        display: flex;
-        gap: 1rem;
-        margin-top: 2rem;
-        flex-wrap: wrap;
-    }
-
-    @media (max-width: 640px) {
-        .form-actions {
-            flex-direction: column;
-            gap: 0.75rem;
-        }
-
-        .form-actions button,
-        .form-actions a {
-            width: 100%;
-        }
-    }
-
-    .btn-submit {
-        flex: 1;
-        padding: 0.9rem 1.5rem;
-        background: linear-gradient(135deg, var(--ttu-green) 0%, var(--ttu-dark-green) 100%);
-        color: white;
-        border: none;
-        border-radius: 0.5rem;
-        font-weight: 700;
-        font-size: 0.95rem;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        text-decoration: none;
-    }
-
-    .btn-submit:hover {
-        box-shadow: 0 6px 16px rgba(44, 110, 73, 0.3);
-        transform: translateY(-2px);
-    }
-
-    .btn-submit:active {
-        transform: translateY(0);
-    }
-
-    .btn-cancel {
-        flex: 1;
-        padding: 0.9rem 1.5rem;
-        background: white;
-        color: var(--ttu-green);
-        border: 2px solid var(--ttu-green);
-        border-radius: 0.5rem;
-        font-weight: 700;
-        font-size: 0.95rem;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        text-decoration: none;
-    }
-
-    .btn-cancel:hover {
-        background: var(--ttu-green);
-        color: white;
-    }
-
-    /* ===== Info Card ===== */
-    .booking-info-card {
-        background: white;
-        border-radius: 0.75rem;
-        padding: 2rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-        border: 1px solid #e5e7eb;
-        animation: slideInUp 0.6s ease-out 0.2s backwards;
-    }
-
-    .booking-info-card h3 {
-        font-size: 1.5rem;
-        font-weight: 800;
-        color: #1f2937;
-        margin-bottom: 1.5rem;
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-    }
-
-    .booking-info-card h3 i {
-        color: var(--ttu-green);
-        font-size: 1.75rem;
-    }
-
-    .info-list {
-        list-style: none;
-        padding: 0;
-        margin: 0;
-        space-y: 1rem;
-    }
-
-    .info-list li {
-        padding: 1rem;
-        margin-bottom: 0.75rem;
-        background: #f9fafb;
-        border-left: 4px solid var(--ttu-green);
-        border-radius: 0.375rem;
-        display: flex;
-        gap: 0.75rem;
-        font-size: 0.9rem;
-        color: #6b7280;
-        transition: all 0.3s ease;
-    }
-
-    .info-list li:hover {
-        background: #f3f4f6;
-        border-left-color: var(--ttu-dark-green);
-    }
-
-    .info-list li i {
-        flex-shrink: 0;
-        color: var(--ttu-green);
-        margin-top: 0.2rem;
-        font-size: 1rem;
-    }
-
-    .info-list li strong {
-        display: block;
-        color: #1f2937;
-        font-weight: 700;
-        margin-bottom: 0.25rem;
-    }
-
-    /* ===== Animations ===== */
-    @keyframes slideInDown {
-        from {
-            opacity: 0;
-            transform: translateY(-20px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    @keyframes slideInUp {
-        from {
-            opacity: 0;
-            transform: translateY(20px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    /* ===== Mobile Optimization ===== */
-    @media (max-width: 640px) {
-        .booking-container {
-            padding: 1rem;
-        }
-
-        .booking-hero {
-            padding: 1.5rem 1rem;
-        }
-
-        .booking-hero h1 {
-            font-size: 1.5rem;
-        }
-
-        .booking-form-card,
-        .booking-info-card {
-            padding: 1.5rem;
-        }
-
-        .booking-form-card h2,
-        .booking-info-card h3 {
-            font-size: 1.25rem;
-        }
-
-        .info-list li {
-            padding: 0.75rem;
-            font-size: 0.85rem;
-        }
-    }
-</style>
+<link rel="stylesheet" href="{% static 'css/booking_forms.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="booking-container">
-    <!-- Hero Section -->
-    <div class="booking-hero">
-        <h1>
-            <i class="fas fa-laptop"></i>
-            Book a Computer
-        </h1>
-        <p>
-            <i class="fas fa-map-marker-alt"></i>
-            {{ lab.name }} • {{ lab.location }}
-        </p>
-    </div>
+<div class="bk-page">
+    <!-- Header -->
+    <header class="bk-hero">
+        <nav class="bk-hero__crumbs" aria-label="Breadcrumb">
+            <a href="{% url 'lab_list' %}">Labs</a>
+            <i class="fas fa-chevron-right" style="font-size:0.6rem"></i>
+            <a href="{% url 'lab_detail' lab.id %}">{{ lab.name }}</a>
+            <i class="fas fa-chevron-right" style="font-size:0.6rem"></i>
+            <span>Book</span>
+        </nav>
+        <h1>Book a computer</h1>
+        <p><i class="fas fa-map-marker-alt me-1"></i> {{ lab.name }} &middot; {{ lab.location }}</p>
+        <div class="bk-hero__stats">
+            <span class="bk-hero__stat"><i class="fas fa-desktop"></i> {{ computers|length }} computers</span>
+            <span class="bk-hero__stat"><i class="fas fa-circle-check"></i> {{ available_count }} available</span>
+        </div>
+    </header>
 
-    <!-- Content Grid -->
-    <div class="booking-content">
-        <!-- Booking Form -->
-        <div class="booking-form-card">
-            <h2>
-                <i class="fas fa-calendar-check"></i>
-                Booking Details
-            </h2>
+    <form method="post" novalidate data-bk-form data-bk-min-today="{{ today }}">
+        {% csrf_token %}
 
-            {% if computer %}
-                <div class="computer-info-banner">
-                    <i class="fas fa-check-circle"></i>
-                    <div class="computer-info-banner-text">
-                        <h3>Computer Selected</h3>
-                        <p>Computer #{{ computer.computer_number }}</p>
+        <div class="bk-layout">
+            <!-- Main column -->
+            <div>
+                {% if form.non_field_errors %}
+                <div class="bk-alert bk-alert--error" role="alert">
+                    <i class="fas fa-circle-exclamation"></i>
+                    <div>
+                        <strong>We couldn't place this booking</strong>
+                        <ul class="mt-1">
+                            {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+                        </ul>
                     </div>
                 </div>
-            {% endif %}
+                {% endif %}
 
-            <!-- Display Errors -->
-            {% if form.non_field_errors %}
-                <div class="form-errors">
-                    <h3>
-                        <i class="fas fa-exclamation-circle"></i>
-                        Booking Error
-                    </h3>
-                    <ul>
-                        {% for error in form.non_field_errors %}
-                            <li>{{ error }}</li>
+                <!-- Step 1: computer -->
+                <section class="bk-card">
+                    <div class="bk-step">
+                        <div class="bk-step__num">1</div>
+                        <div>
+                            <h2>Choose a computer</h2>
+                            <p>Only available computers can be booked.</p>
+                        </div>
+                    </div>
+
+                    <div class="bk-toolbar">
+                        <div class="bk-search">
+                            <i class="fas fa-magnifying-glass"></i>
+                            <input type="search" placeholder="Search number or specs..." data-bk-search aria-label="Search computers">
+                        </div>
+                        <div class="bk-chips" role="group" aria-label="Filter by status">
+                            <button type="button" class="bk-chip is-active" data-bk-filter="all">All <span class="bk-chip__count"></span></button>
+                            <button type="button" class="bk-chip" data-bk-filter="available">Available <span class="bk-chip__count"></span></button>
+                            <button type="button" class="bk-chip" data-bk-filter="reserved">Reserved <span class="bk-chip__count"></span></button>
+                            <button type="button" class="bk-chip" data-bk-filter="maintenance">Maintenance <span class="bk-chip__count"></span></button>
+                        </div>
+                    </div>
+
+                    <div class="bk-field {% if form.computer.errors %}has-error{% endif %}">
+                        <div class="bk-pc-grid" data-bk-pick data-bk-pc-grid role="radiogroup" aria-label="Computers">
+                            {% for pc in computers %}
+                            <label class="bk-pc {% if pc.status != 'available' %}is-disabled{% endif %}"
+                                   data-status="{{ pc.status }}"
+                                   data-inuse="{% if pc.in_use_now %}1{% else %}0{% endif %}"
+                                   data-search="#{{ pc.computer_number }} {{ pc.computer_number }} {{ pc.specs|lower }}"
+                                   data-label="Computer #{{ pc.computer_number }}"
+                                   title="{% if pc.specs %}{{ pc.specs }}{% else %}Computer #{{ pc.computer_number }}{% endif %}">
+                                <input type="radio" name="{{ form.computer.html_name }}" value="{{ pc.id }}"
+                                       {% if pc.status != 'available' %}disabled{% endif %}
+                                       {% if pc.id|stringformat:"s" == selected_computer_id %}checked{% endif %}>
+                                <div class="bk-pc__top">
+                                    <span class="bk-pc__icon">
+                                        {% if pc.status == 'maintenance' %}<i class="fas fa-screwdriver-wrench"></i>
+                                        {% else %}<i class="fas fa-desktop"></i>{% endif %}
+                                    </span>
+                                    <span class="bk-pc__check"><i class="fas fa-check"></i></span>
+                                </div>
+                                <span class="bk-pc__name">PC #{{ pc.computer_number }}</span>
+                                <span class="bk-pc__specs">{{ pc.specs|default:"Standard lab workstation" }}</span>
+                                {% if pc.status == 'available' and pc.in_use_now %}
+                                    <span class="bk-status bk-status--inuse">In use now</span>
+                                {% elif pc.status == 'available' %}
+                                    <span class="bk-status bk-status--available">Available</span>
+                                {% elif pc.status == 'reserved' %}
+                                    <span class="bk-status bk-status--reserved">Reserved</span>
+                                {% else %}
+                                    <span class="bk-status bk-status--maintenance">Maintenance</span>
+                                {% endif %}
+                            </label>
+                            {% endfor %}
+                            <div class="bk-empty" data-bk-empty {% if computers %}style="display:none"{% endif %}>
+                                <i class="fas fa-desktop"></i>
+                                {% if computers %}No computers match your search.{% else %}This lab has no computers yet.{% endif %}
+                            </div>
+                        </div>
+                        {% for error in form.computer.errors %}
+                            <div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>
                         {% endfor %}
+                    </div>
+
+                    <div class="bk-legend">
+                        <span><span class="bk-status bk-status--inuse">In use now</span> can still be booked for a later time</span>
+                    </div>
+                </section>
+
+                <!-- Step 2: time -->
+                <section class="bk-card">
+                    <div class="bk-step">
+                        <div class="bk-step__num">2</div>
+                        <div>
+                            <h2>Pick a date and time</h2>
+                            <p>Bookings must be in the future and can't overlap other bookings or lab sessions.</p>
+                        </div>
+                    </div>
+
+                    <div class="bk-grid-3">
+                        <div class="bk-field {% if form.date.errors %}has-error{% endif %}">
+                            <label class="bk-label" for="{{ form.date.id_for_label }}"><i class="far fa-calendar"></i> Date</label>
+                            {{ form.date }}
+                            {% for error in form.date.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                        </div>
+                        <div class="bk-field {% if form.start_time.errors %}has-error{% endif %}">
+                            <label class="bk-label" for="{{ form.start_time.id_for_label }}"><i class="far fa-clock"></i> Start</label>
+                            {{ form.start_time }}
+                            {% for error in form.start_time.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                        </div>
+                        <div class="bk-field {% if form.end_time.errors %}has-error{% endif %}">
+                            <label class="bk-label" for="{{ form.end_time.id_for_label }}"><i class="fas fa-flag-checkered"></i> End</label>
+                            {{ form.end_time }}
+                            {% for error in form.end_time.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="bk-field mt-3">
+                        <span class="bk-label">Quick duration</span>
+                        <div class="bk-chips" data-bk-durations data-start="{{ form.start_time.id_for_label }}" data-end="{{ form.end_time.id_for_label }}">
+                            <button type="button" class="bk-chip" data-minutes="30">30 min</button>
+                            <button type="button" class="bk-chip" data-minutes="60">1 hr</button>
+                            <button type="button" class="bk-chip" data-minutes="90">1.5 hrs</button>
+                            <button type="button" class="bk-chip" data-minutes="120">2 hrs</button>
+                            <button type="button" class="bk-chip" data-minutes="180">3 hrs</button>
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <a href="{% url 'lab_free_timeslots' lab.id %}" class="text-decoration-none" style="color:var(--bk-green);font-size:0.85rem;font-weight:600">
+                            <i class="far fa-calendar-check me-1"></i> See free time slots for this lab
+                        </a>
+                    </div>
+                </section>
+
+                <!-- Step 3: purpose -->
+                <section class="bk-card">
+                    <div class="bk-step">
+                        <div class="bk-step__num">3</div>
+                        <div>
+                            <h2>What's it for?</h2>
+                            <p>Helps the admin approve your request faster.</p>
+                        </div>
+                    </div>
+                    <div class="bk-field {% if form.purpose.errors %}has-error{% endif %}">
+                        <label class="bk-label" for="{{ form.purpose.id_for_label }}">Purpose <span class="bk-optional">(optional)</span></label>
+                        {{ form.purpose }}
+                        {% for error in form.purpose.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                    </div>
+                </section>
+            </div>
+
+            <!-- Sidebar -->
+            <aside class="bk-aside">
+                <div class="bk-summary">
+                    <div class="bk-summary__head"><i class="fas fa-receipt"></i> Booking summary</div>
+                    <div class="bk-summary__body">
+                        <div class="bk-summary__row"><span><i class="fas fa-building"></i> Lab</span><span>{{ lab.name }}</span></div>
+                        <div class="bk-summary__row"><span><i class="fas fa-desktop"></i> Computer</span><span data-bk-summary="radio" data-name="{{ form.computer.html_name }}" data-placeholder="Not selected"></span></div>
+                        <div class="bk-summary__row"><span><i class="far fa-calendar"></i> Date</span><span data-bk-summary="date" data-source="{{ form.date.id_for_label }}" data-placeholder="Not set"></span></div>
+                        <div class="bk-summary__row"><span><i class="far fa-clock"></i> Time</span><span data-bk-summary="timerange" data-start="{{ form.start_time.id_for_label }}" data-end="{{ form.end_time.id_for_label }}" data-placeholder="Not set"></span></div>
+                        <div class="bk-summary__row"><span><i class="fas fa-hourglass-half"></i> Duration</span><span data-bk-summary="duration" data-start="{{ form.start_time.id_for_label }}" data-end="{{ form.end_time.id_for_label }}" data-placeholder="—"></span></div>
+                    </div>
+                    <div class="bk-summary__foot">
+                        <button type="submit" class="bk-btn bk-btn--primary"><i class="fas fa-paper-plane"></i> Request booking</button>
+                        <a href="{% url 'lab_detail' lab.id %}" class="bk-btn bk-btn--ghost"><i class="fas fa-arrow-left"></i> Back to lab</a>
+                    </div>
+                </div>
+
+                <div class="bk-tips">
+                    <h3><i class="fas fa-lightbulb"></i> Good to know</h3>
+                    <ul>
+                        <li><i class="fas fa-user-check"></i> An administrator reviews every booking. You'll get an email once it's approved.</li>
+                        <li><i class="fas fa-chalkboard-user"></i> Lecturer sessions take priority and may cancel overlapping bookings.</li>
+                        <li><i class="fas fa-ban"></i> You can't overlap existing bookings or approved lab sessions.</li>
+                        <li><i class="fas fa-xmark"></i> Cancel at least 30 minutes before your start time.</li>
                     </ul>
                 </div>
-            {% endif %}
-
-            <!-- Booking Form -->
-            <form method="post" novalidate>
-                {% csrf_token %}
-
-                <!-- Computer Selection -->
-                <div class="form-group">
-                    <label for="{{ form.computer.id_for_label }}">
-                        <i class="fas fa-desktop"></i>
-                        Select Computer
-                    </label>
-                    {{ form.computer }}
-                    {% if form.computer.errors %}
-                        <div class="field-error">
-                            <i class="fas fa-times-circle"></i>
-                            {% for error in form.computer.errors %}
-                                {{ error }}
-                            {% endfor %}
-                        </div>
-                    {% endif %}
-                </div>
-
-                <!-- Date Selection -->
-                <div class="form-group">
-                    <label for="{{ form.date.id_for_label }}">
-                        <i class="fas fa-calendar"></i>
-                        Select Date
-                    </label>
-                    {{ form.date }}
-                    {% if form.date.errors %}
-                        <div class="field-error">
-                            <i class="fas fa-times-circle"></i>
-                            {% for error in form.date.errors %}
-                                {{ error }}
-                            {% endfor %}
-                        </div>
-                    {% endif %}
-                </div>
-
-                <!-- Time Selection -->
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="{{ form.start_time.id_for_label }}">
-                            <i class="fas fa-clock"></i>
-                            Start Time
-                        </label>
-                        {{ form.start_time }}
-                        {% if form.start_time.errors %}
-                            <div class="field-error">
-                                <i class="fas fa-times-circle"></i>
-                                {% for error in form.start_time.errors %}
-                                    {{ error }}
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <div class="form-group">
-                        <label for="{{ form.end_time.id_for_label }}">
-                            <i class="fas fa-hourglass-end"></i>
-                            End Time
-                        </label>
-                        {{ form.end_time }}
-                        {% if form.end_time.errors %}
-                            <div class="field-error">
-                                <i class="fas fa-times-circle"></i>
-                                {% for error in form.end_time.errors %}
-                                    {{ error }}
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <!-- Form Actions -->
-                <div class="form-actions">
-                    <button type="submit" class="btn-submit">
-                        <i class="fas fa-check"></i>
-                        <span class="d-none d-sm-inline">Confirm Booking</span>
-                        <span class="d-sm-none">Confirm</span>
-                    </button>
-                    <a href="{% url 'lab_detail' lab.id %}" class="btn-cancel">
-                        <i class="fas fa-arrow-left"></i>
-                        <span class="d-none d-sm-inline">Go Back</span>
-                        <span class="d-sm-none">Back</span>
-                    </a>
-                </div>
-            </form>
+            </aside>
         </div>
-
-        <!-- Information Card -->
-        <div class="booking-info-card">
-            <h3>
-                <i class="fas fa-info-circle"></i>
-                Important Information
-            </h3>
-
-            <ul class="info-list">
-                <li>
-                    <i class="fas fa-check-circle"></i>
-                    <div>
-                        <strong>Approval Required</strong>
-                        Your booking must be approved by an administrator before it becomes active.
-                    </div>
-                </li>
-                <li>
-                    <i class="fas fa-bell"></i>
-                    <div>
-                        <strong>Stay Notified</strong>
-                        You'll receive notifications when your booking status changes.
-                    </div>
-                </li>
-                <li>
-                    <i class="fas fa-users"></i>
-                    <div>
-                        <strong>Lecturer Priority</strong>
-                        Your booking may be cancelled if a lecturer schedules a lab session.
-                    </div>
-                </li>
-                <li>
-                    <i class="fas fa-ban"></i>
-                    <div>
-                        <strong>No Overlaps</strong>
-                        Your booking cannot overlap with existing bookings or sessions.
-                    </div>
-                </li>
-                <li>
-                    <i class="fas fa-clock"></i>
-                    <div>
-                        <strong>Future Bookings</strong>
-                        Bookings must be scheduled for future dates and times.
-                    </div>
-                </li>
-                <li>
-                    <i class="fas fa-pencil-alt"></i>
-                    <div>
-                        <strong>Cancellation</strong>
-                        You can cancel bookings at least 30 minutes before the scheduled time.
-                    </div>
-                </li>
-            </ul>
-        </div>
-    </div>
+    </form>
 </div>
 
-<script>
-    // Add form control classes
-    document.addEventListener('DOMContentLoaded', function() {
-        const inputs = document.querySelectorAll('select, input[type="date"], input[type="time"]');
-        inputs.forEach(input => {
-            input.classList.add('form-control');
-        });
-
-        // Add error class to fields with errors
-        const form = document.querySelector('form');
-        if (form) {
-            const fieldsWithErrors = form.querySelectorAll('[id^="id_"][class*="error"]');
-            fieldsWithErrors.forEach(field => {
-                field.classList.add('error');
-            });
-        }
-    });
-</script>
+<script src="{% static 'js/booking_forms.js' %}"></script>
 {% endblock %}
