@@ -25,9 +25,13 @@ class ComputerBookingForm(forms.ModelForm):
     
     class Meta:
         model = ComputerBooking
-        fields = ['computer', 'date', 'start_time', 'end_time']
+        fields = ['computer', 'date', 'start_time', 'end_time', 'purpose']
         widgets = {
             'computer': forms.Select(attrs={'class': 'form-control'}),
+            'purpose': forms.Textarea(attrs={
+                'rows': 2,
+                'placeholder': 'e.g. Final year project, CAT revision, online exam...',
+            }),
         }
     
     def __init__(self, *args, **kwargs):
@@ -109,8 +113,15 @@ class LabSessionForm(forms.ModelForm):
     
     class Meta:
         model = LabSession
-        fields = ['lab', 'title', 'date', 'start_time', 'end_time']
-    
+        fields = ['lab', 'title', 'date', 'start_time', 'end_time', 'description']
+        widgets = {
+            'title': forms.TextInput(attrs={'placeholder': 'e.g. CSC 210 Data Structures Practical'}),
+            'description': forms.Textarea(attrs={
+                'rows': 3,
+                'placeholder': 'Software needed, number of students, special setup...',
+            }),
+        }
+
     def clean(self):
         cleaned_data = super().clean()
         date = cleaned_data.get('date')
@@ -180,7 +191,10 @@ class RecurringSessionForm(forms.ModelForm):
     class Meta:
         model = RecurringSession
         fields = ['lab', 'title', 'start_date', 'end_date', 'start_time', 'end_time', 'recurrence_type']
-    
+        widgets = {
+            'title': forms.TextInput(attrs={'placeholder': 'e.g. CSC 210 Weekly Practical'}),
+        }
+
     def clean(self):
         cleaned_data = super().clean()
         start_date = cleaned_data.get('start_date')
