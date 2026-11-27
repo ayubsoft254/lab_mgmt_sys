@@ -132,20 +132,24 @@ class LabSession(models.Model):
                 raise ValidationError('End time must be after start time')
                 
             # Check if lab is available for the requested time slot
-            conflicting_sessions = LabSession.objects.filter(
-                lab=self.lab,
-                is_approved=True,
-                start_time__lt=self.end_time,
-                end_time__gt=self.start_time
-            ).exclude(id=self.id)
-            
-            if conflicting_sessions.exists():
-                raise ValidationError('Lab is already booked for this time slot')
-            
+            # Cancelled sessions free up their slot, so they never conflict.
+            if not self.is_cancelled:
+                conflicting_sessions = LabSession.objects.filter(
+                    lab=self.lab,
+                    is_approved=True,
+                    is_cancelled=False,
+                    start_time__lt=self.end_time,
+                    end_time__gt=self.start_time
+                ).exclude(id=self.id)
+
+                if conflicting_sessions.exists():
+                    raise ValidationError('Lab is already booked for this time slot')
+
             # Check if there are less than 10 computer bookings during this time
             booked_computers_count = ComputerBooking.objects.filter(
                 computer__lab=self.lab,
                 is_approved=True,
+                is_cancelled=False,
                 start_time__lt=self.end_time,
                 end_time__gt=self.start_time
             ).count()
@@ -154,10 +158,19 @@ class LabSession(models.Model):
                 raise ValidationError('Cannot book lab session when more than 10 computers are already booked')
     
     def save(self, *args, **kwargs):
+        from django.db import transaction
+
         is_new = self.pk is None
+        was_approved = (not is_new) and LabSession.objects.filter(pk=self.pk, is_approved=True).exists()
         self.clean()
-        super(LabSession, self).save(*args, **kwargs)
-        
+        with transaction.atomic():
+            super(LabSession, self).save(*args, **kwargs)
+
+            # When a session becomes approved it takes priority over the lab:
+            # cancel any computer bookings that overlap it so nobody holds the same slot.
+            if self.is_approved and not self.is_cancelled and not was_approved:
+                self.cancel_conflicting_bookings()
+
         # If new lab session is created, notify relevant admins (no duplicates)
         if is_new:
             # Get all unique admins (lab-specific and super admins)
@@ -174,6 +187,47 @@ class LabSession(models.Model):
     
     def __str__(self):
         return f"{self.title} - {self.lab.name} ({self.start_time.strftime('%Y-%m-%d %H:%M')})"
+
+    def cancel_conflicting_bookings(self):
+        """
+        Cancel active computer bookings in this lab that overlap this session,
+        notify each student in-app and (after commit) by email.
+        Returns the number of bookings cancelled.
+        """
+        from .email_utils import send_booking_cancellation_emails_async
+
+        overlapping = ComputerBooking.objects.filter(
+            computer__lab=self.lab,
+            is_cancelled=False,
+            start_time__lt=self.end_time,
+            end_time__gt=self.start_time,
+        ).select_related('computer', 'student')
+
+        local_start = timezone.localtime(self.start_time)
+        local_end = timezone.localtime(self.end_time)
+        reason = (
+            f'The lab has been reserved for the session "{self.title}" on '
+            f'{local_start.strftime("%a %d %b")} from {local_start.strftime("%H:%M")} '
+            f'to {local_end.strftime("%H:%M")}.'
+        )
+
+        cancelled_ids = []
+        for booking in overlapping:
+            booking.is_cancelled = True
+            booking.cancelled_at = timezone.now()
+            booking.cancellation_reason = reason
+            booking.save(update_fields=['is_cancelled', 'cancelled_at', 'cancellation_reason'])
+            Notification.objects.create(
+                user=booking.student,
+                message=f"Your booking for {booking.computer} was cancelled. {reason}",
+                notification_type='booking_cancelled',
+                booking=booking,
+            )
+            cancelled_ids.append(booking.id)
+
+        if cancelled_ids:
+            send_booking_cancellation_emails_async(cancelled_ids, cancelled_by='System (lab session approved)', reason=reason)
+        return len(cancelled_ids)
 
     def cancel_session(self, reason=''):
         """Cancel a lab session if it's approved and not already cancelled"""
@@ -375,24 +429,15 @@ class ComputerBooking(models.Model):
         # Calculate potential extended end time
         extended_end_time = self.end_time + timedelta(minutes=30)
         
-        # Check if there's another booking for this computer right after
-        next_bookings = ComputerBooking.objects.filter(
-            computer=self.computer,
-            is_approved=True,
-            is_cancelled=False,
-            start_time__gt=self.end_time,
-            start_time__lt=extended_end_time
-        )
-        
-        # Check if there's a lab session during the extended time
-        lab_sessions = LabSession.objects.filter(
-            lab=self.computer.lab,
-            is_approved=True,
-            start_time__lt=extended_end_time,
-            end_time__gt=self.end_time
-        )
-        
-        return not (next_bookings.exists() or lab_sessions.exists())
+        # The extra 30 minutes must not overlap another booking on this computer
+        # (including one starting exactly at the current end time), any lab
+        # session, or another booking held by the same student.
+        from .conflicts import computer_booking_conflict
+        return computer_booking_conflict(
+            self.computer, self.end_time, extended_end_time,
+            student=self.student,
+            exclude_booking_id=self.pk,
+        ) is None
     
     def extend_booking(self):
         """Extend the booking by 30 minutes if possible"""
