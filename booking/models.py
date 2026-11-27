@@ -517,63 +517,76 @@ class RecurringSession(models.Model):
             if self.end_time <= self.start_time:
                 raise ValidationError('End time must be after start time')
         
-        # Check for conflicts with existing lab sessions and recurring sessions
-        if self.start_date and self.end_date and self.start_time and self.end_time:
-            conflicts = self.check_session_conflicts()
-            if conflicts:
-                raise ValidationError(f'Conflicts exist with existing sessions: {conflicts}')
-    
+        # Check for conflicts with existing lab sessions and recurring sessions.
+        # Once approved, this schedule's own generated sessions exist in the DB and
+        # would be reported as conflicts, so only check while it is still pending.
+        if self.start_date and self.end_date and self.start_time and self.end_time and self.recurrence_type:
+            if not self._was_approved():
+                conflicts = self.check_session_conflicts()
+                if conflicts:
+                    raise ValidationError(f'Conflicts exist with existing sessions: {conflicts}')
+
+    def _was_approved(self):
+        """True if this schedule is already approved in the database."""
+        if not self.pk:
+            return False
+        return RecurringSession.objects.filter(pk=self.pk, is_approved=True).exists()
+
+    def occurrence_slots(self):
+        """Return (start, end) timezone-aware datetimes for every occurrence."""
+        from datetime import datetime
+
+        occurrence_dates = rrule(
+            freq={'daily': DAILY, 'weekly': WEEKLY, 'monthly': MONTHLY}[self.recurrence_type],
+            dtstart=datetime.combine(self.start_date, self.start_time),
+            until=datetime.combine(self.end_date, self.start_time),
+        )
+        return [
+            (
+                timezone.make_aware(datetime.combine(occurrence.date(), self.start_time)),
+                timezone.make_aware(datetime.combine(occurrence.date(), self.end_time)),
+            )
+            for occurrence in occurrence_dates
+        ]
+
     def check_session_conflicts(self):
         conflicts = []
-        
-        # Get all occurrence dates
-        occurrence_dates = list(rrule(
-            freq={'daily': DAILY, 'weekly': WEEKLY, 'monthly': MONTHLY}[self.recurrence_type],
-            dtstart=parse(f"{self.start_date} {self.start_time}"),
-            until=parse(f"{self.end_date} {self.end_time}")
-        ))
-        
-        for occurrence in occurrence_dates:
+
+        for start_datetime, end_datetime in self.occurrence_slots():
             # Check conflicts with existing lab sessions
             conflicting_sessions = LabSession.objects.filter(
-                Q(lab=self.lab) &
-                Q(start_time__lt=occurrence + timezone.timedelta(hours=self.end_time.hour, minutes=self.end_time.minute)) &
-                Q(end_time__gt=occurrence + timezone.timedelta(hours=self.start_time.hour, minutes=self.start_time.minute)) &
-                Q(is_approved=True)
+                lab=self.lab,
+                is_approved=True,
+                is_cancelled=False,
+                start_time__lt=end_datetime,
+                end_time__gt=start_datetime,
             )
-            
-            # Check conflicts with other recurring sessions
+
+            # Check conflicts with other approved recurring sessions whose
+            # date range and daily time slot both overlap this occurrence
             conflicting_recurring_sessions = RecurringSession.objects.filter(
-                Q(lab=self.lab) &
-                Q(start_date__lte=occurrence.date()) &
-                Q(end_date__gte=occurrence.date()) &
-                Q(is_approved=True)
-            ).exclude(pk=self.pk if self.pk else None)
-            
+                lab=self.lab,
+                is_approved=True,
+                start_date__lte=start_datetime.date(),
+                end_date__gte=start_datetime.date(),
+                start_time__lt=self.end_time,
+                end_time__gt=self.start_time,
+            ).exclude(pk=self.pk)
+
             if conflicting_sessions.exists() or conflicting_recurring_sessions.exists():
-                conflicts.append(occurrence.strftime('%Y-%m-%d %H:%M'))
-        
+                conflicts.append(timezone.localtime(start_datetime).strftime('%Y-%m-%d %H:%M'))
+
         return conflicts
-    
+
     def save(self, *args, **kwargs):
+        was_approved = self._was_approved()
         self.clean()
         super().save(*args, **kwargs)
-        
-        # If the recurring session is approved, create individual lab sessions
-        if self.is_approved:
-            occurrence_dates = list(rrule(
-                freq={'daily': DAILY, 'weekly': WEEKLY, 'monthly': MONTHLY}[self.recurrence_type],
-                dtstart=parse(f"{self.start_date} {self.start_time}"),
-                until=parse(f"{self.end_date} {self.end_time}")
-            ))
-            
-            for occurrence in occurrence_dates:
-                start_datetime = timezone.make_aware(occurrence)
-                end_datetime = timezone.make_aware(occurrence + timezone.timedelta(
-                    hours=self.end_time.hour, 
-                    minutes=self.end_time.minute
-                ))
-                
+
+        # Create the individual lab sessions only when the schedule is first
+        # approved, so saving it again never duplicates them.
+        if self.is_approved and not was_approved:
+            for start_datetime, end_datetime in self.occurrence_slots():
                 LabSession.objects.create(
                     lab=self.lab,
                     lecturer=self.lecturer,
