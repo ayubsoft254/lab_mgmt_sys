@@ -4,6 +4,7 @@ import re
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from .models import Computer, LabSession, RecurringSession, ComputerBooking, StudentRating, User, ComputerBookingAttendance, Lab
+from .conflicts import computer_booking_conflict, lab_session_conflict, recurring_session_conflicts
 
 # Constants for domain validation
 STUDENT_EMAIL_DOMAIN = 'students.ttu.ac.ke'
@@ -36,6 +37,7 @@ class ComputerBookingForm(forms.ModelForm):
     
     def __init__(self, *args, **kwargs):
         self.lab_id = kwargs.pop('lab_id', None)
+        self.student = kwargs.pop('student', None)
         super(ComputerBookingForm, self).__init__(*args, **kwargs)
         
         if self.lab_id:
@@ -68,39 +70,17 @@ class ComputerBookingForm(forms.ModelForm):
             if end_datetime <= start_datetime:
                 self.add_error('end_time', 'End time must be after start time')
             
-            # Check for conflicts with any booking (approved or not, by any user)
-            if computer:
-                conflicting_bookings = ComputerBooking.objects.filter(
-                    computer=computer,
-                    is_cancelled=False,
-                    start_time__lt=end_datetime,
-                    end_time__gt=start_datetime
+            # Block overlaps with other bookings on this computer, any lab session
+            # (pending or approved), and the student's own bookings elsewhere.
+            if computer and end_datetime > start_datetime:
+                conflict = computer_booking_conflict(
+                    computer, start_datetime, end_datetime,
+                    student=self.student,
+                    exclude_booking_id=self.instance.pk,
                 )
-                if conflicting_bookings.exists():
-                    conflict = conflicting_bookings.first()
-                    booked_by = conflict.student.get_full_name() if hasattr(conflict.student, 'get_full_name') else conflict.student.username
-                    status = "approved" if conflict.is_approved else "pending approval"
-                    self.add_error(
-                        None,
-                        f'This computer is already booked from {conflict.start_time.strftime("%H:%M")} to {conflict.end_time.strftime("%H:%M")}. Please choose a different time or computer.'
-                    )
+                if conflict:
+                    self.add_error(None, conflict)
 
-                # Check for conflicts with lab sessions
-                if computer.lab:
-                    conflicting_sessions = LabSession.objects.filter(
-                        lab=computer.lab,
-                        is_approved=True,
-                        is_cancelled=False,
-                        start_time__lt=end_datetime,
-                        end_time__gt=start_datetime
-                    )
-                    if conflicting_sessions.exists():
-                        session = conflicting_sessions.first()
-                        self.add_error(
-                            None,
-                            f'The lab is reserved for a session "{session.title}" from {session.start_time.strftime("%H:%M")} to {session.end_time.strftime("%H:%M")}. Please choose a different time.'
-                        )
-            
             cleaned_data['start_time'] = start_datetime
             cleaned_data['end_time'] = end_datetime
         
@@ -121,6 +101,10 @@ class LabSessionForm(forms.ModelForm):
                 'placeholder': 'Software needed, number of students, special setup...',
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        self.lecturer = kwargs.pop('lecturer', None)
+        super().__init__(*args, **kwargs)
 
     def clean(self):
         cleaned_data = super().clean()
@@ -146,22 +130,16 @@ class LabSessionForm(forms.ModelForm):
             if end_datetime <= start_datetime:
                 self.add_error('end_time', 'End time must be after start time')
             
-            # Check for conflicts with any session (approved or not, by any lecturer)
-            if lab:
-                conflicting_sessions = LabSession.objects.filter(
-                    lab=lab,
-                    is_cancelled=False,
-                    start_time__lt=end_datetime,
-                    end_time__gt=start_datetime
+            # Block overlaps with any session in this lab (pending or approved),
+            # pending recurring schedules, and the lecturer's own sessions elsewhere.
+            if lab and end_datetime > start_datetime:
+                conflict = lab_session_conflict(
+                    lab, start_datetime, end_datetime,
+                    lecturer=self.lecturer,
+                    exclude_session_id=self.instance.pk,
                 )
-                if conflicting_sessions.exists():
-                    session = conflicting_sessions.first()
-                    booked_by = session.lecturer.get_full_name() if hasattr(session.lecturer, 'get_full_name') else session.lecturer.username
-                    status = "approved" if session.is_approved else "pending approval"
-                    self.add_error(
-                        None,
-                        f'The lab already has a session "{session.title}" scheduled from {session.start_time.strftime("%H:%M")} to {session.end_time.strftime("%H:%M")}. Please choose a different time.'
-                    )
+                if conflict:
+                    self.add_error(None, conflict)
 
                 # Check if there are more than 10 approved computer bookings during this time
                 booked_computers_count = ComputerBooking.objects.filter(
@@ -195,6 +173,10 @@ class RecurringSessionForm(forms.ModelForm):
             'title': forms.TextInput(attrs={'placeholder': 'e.g. CSC 210 Weekly Practical'}),
         }
 
+    def __init__(self, *args, **kwargs):
+        self.lecturer = kwargs.pop('lecturer', None)
+        super().__init__(*args, **kwargs)
+
     def clean(self):
         cleaned_data = super().clean()
         start_date = cleaned_data.get('start_date')
@@ -216,7 +198,26 @@ class RecurringSessionForm(forms.ModelForm):
         # Check for reasonable date range (e.g., not scheduling too far in advance)
         if start_date and end_date and (end_date - start_date).days > 365:
             self.add_error('end_date', 'Recurring sessions cannot be scheduled more than a year in advance')
-        
+
+        # Check every occurrence against existing sessions (pending or approved),
+        # other pending recurring schedules, and the lecturer's own sessions.
+        lab = cleaned_data.get('lab')
+        recurrence_type = cleaned_data.get('recurrence_type')
+        if (lab and recurrence_type and start_date and end_date and start_time and end_time
+                and start_date <= end_date and start_time < end_time and not self.errors):
+            candidate = RecurringSession(
+                lab=lab,
+                lecturer=self.lecturer,
+                start_date=start_date,
+                end_date=end_date,
+                start_time=start_time,
+                end_time=end_time,
+                recurrence_type=recurrence_type,
+            )
+            conflicts = recurring_session_conflicts(candidate, exclude_schedule_id=self.instance.pk)
+            if conflicts:
+                self.add_error(None, 'These dates clash with existing bookings: ' + ' '.join(conflicts))
+
         return cleaned_data
 
 
