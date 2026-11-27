@@ -1,114 +1,167 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Create Recurring Session{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/booking_forms.css' %}">
+{% endblock %}
+
 {% block content %}
-<div class="container mx-auto p-6">
-    <h1 class="text-3xl font-bold text-gray-800 mb-6">Create Recurring Session</h1>
-    
-    <form method="post" class="bg-white shadow-md rounded px-8 pt-6 pb-8 mb-4 max-w-2xl mx-auto">
+<div class="bk-page">
+    <header class="bk-hero">
+        <nav class="bk-hero__crumbs" aria-label="Breadcrumb">
+            <a href="{% url 'home' %}">Home</a>
+            <i class="fas fa-chevron-right" style="font-size:0.6rem"></i>
+            <a href="{% url 'recurring_sessions_list' %}">Recurring sessions</a>
+            <i class="fas fa-chevron-right" style="font-size:0.6rem"></i>
+            <span>New</span>
+        </nav>
+        <h1>Create a recurring session</h1>
+        <p>Book the same lab slot on a repeating schedule for the whole semester.</p>
+        <div class="bk-hero__stats">
+            <a href="{% url 'lecturer_booking' %}" class="bk-hero__stat text-white text-decoration-none"><i class="far fa-calendar"></i> Just once? Book a single session</a>
+        </div>
+    </header>
+
+    <form method="post" novalidate data-bk-form data-bk-min-today="{{ today }}">
         {% csrf_token %}
-        
-        {% if form.non_field_errors %}
-            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4" role="alert">
-                {% for error in form.non_field_errors %}
-                    <p>{{ error }}</p>
-                {% endfor %}
-            </div>
-        {% endif %}
 
-        <div class="mb-4">
-            <label class="block text-gray-700 text-sm font-bold mb-2" for="{{ form.lab.id_for_label }}">
-                Select Lab
-            </label>
-            {{ form.lab }}
-            {% if form.lab.errors %}
-                <p class="text-red-500 text-xs italic">{{ form.lab.errors }}</p>
-            {% endif %}
-        </div>
-
-        <div class="mb-4">
-            <label class="block text-gray-700 text-sm font-bold mb-2" for="{{ form.title.id_for_label }}">
-                Session Title
-            </label>
-            {{ form.title }}
-            {% if form.title.errors %}
-                <p class="text-red-500 text-xs italic">{{ form.title.errors }}</p>
-            {% endif %}
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="mb-4">
-                <label class="block text-gray-700 text-sm font-bold mb-2" for="{{ form.start_date.id_for_label }}">
-                    Start Date
-                </label>
-                {{ form.start_date }}
-                {% if form.start_date.errors %}
-                    <p class="text-red-500 text-xs italic">{{ form.start_date.errors }}</p>
-                {% endif %}
-            </div>
-
-            <div class="mb-4">
-                <label class="block text-gray-700 text-sm font-bold mb-2" for="{{ form.end_date.id_for_label }}">
-                    End Date
-                </label>
-                {{ form.end_date }}
-                {% if form.end_date.errors %}
-                    <p class="text-red-500 text-xs italic">{{ form.end_date.errors }}</p>
-                {% endif %}
-            </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="mb-4">
-                <label class="block text-gray-700 text-sm font-bold mb-2" for="{{ form.start_time.id_for_label }}">
-                    Start Time
-                </label>
-                {{ form.start_time }}
-                {% if form.start_time.errors %}
-                    <p class="text-red-500 text-xs italic">{{ form.start_time.errors }}</p>
-                {% endif %}
-            </div>
-
-            <div class="mb-4">
-                <label class="block text-gray-700 text-sm font-bold mb-2" for="{{ form.end_time.id_for_label }}">
-                    End Time
-                </label>
-                {{ form.end_time }}
-                {% if form.end_time.errors %}
-                    <p class="text-red-500 text-xs italic">{{ form.end_time.errors }}</p>
-                {% endif %}
-            </div>
-        </div>
-
-        <div class="mb-6">
-            <label class="block text-gray-700 text-sm font-bold mb-2">
-                Recurrence Pattern
-            </label>
-            {{ form.recurrence_type }}
-            {% if form.recurrence_type.errors %}
-                <p class="text-red-500 text-xs italic">{{ form.recurrence_type.errors }}</p>
-            {% endif %}
-        </div>
-
-        <div class="flex items-center justify-between">
-            <button class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline" type="submit">
-                Create Recurring Session
-            </button>
-            <a href="{% url 'home' %}" class="inline-block align-baseline font-bold text-sm text-blue-500 hover:text-blue-800">
-                Cancel
-            </a>
-        </div>
-        
-        <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mt-6">
-            <div class="flex">
-                <div>
-                    <p class="text-sm text-yellow-700">
-                        <strong>Note:</strong> Recurring sessions require admin approval. You'll be notified once your request is processed.
-                    </p>
+        <div class="bk-layout">
+            <div>
+                {% if form.non_field_errors %}
+                <div class="bk-alert bk-alert--error" role="alert">
+                    <i class="fas fa-circle-exclamation"></i>
+                    <div>
+                        <strong>We couldn't create this schedule</strong>
+                        <ul class="mt-1">
+                            {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+                        </ul>
+                    </div>
                 </div>
+                {% endif %}
+
+                <!-- Step 1: lab -->
+                <section class="bk-card">
+                    <div class="bk-step">
+                        <div class="bk-step__num">1</div>
+                        <div>
+                            <h2>Choose a lab</h2>
+                            <p>Capacity shows how many computers are ready to use.</p>
+                        </div>
+                    </div>
+                    <div class="bk-field {% if form.lab.errors %}has-error{% endif %}">
+                        {% include 'components/booking_lab_picker.html' %}
+                        {% for error in form.lab.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                    </div>
+                </section>
+
+                <!-- Step 2: title + pattern -->
+                <section class="bk-card">
+                    <div class="bk-step">
+                        <div class="bk-step__num">2</div>
+                        <div>
+                            <h2>Session and repeat pattern</h2>
+                            <p>How often should this session happen?</p>
+                        </div>
+                    </div>
+                    <div class="bk-field {% if form.title.errors %}has-error{% endif %}">
+                        <label class="bk-label" for="{{ form.title.id_for_label }}"><i class="fas fa-heading"></i> Session title</label>
+                        {{ form.title }}
+                        {% for error in form.title.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="bk-field {% if form.recurrence_type.errors %}has-error{% endif %}">
+                        <span class="bk-label"><i class="fas fa-repeat"></i> Repeats</span>
+                        <div class="bk-segment" data-bk-pick role="radiogroup" aria-label="Recurrence pattern">
+                            {% for value, label in form.fields.recurrence_type.choices %}{% if value %}
+                            <label data-label="{{ label }}">
+                                <input type="radio" name="{{ form.recurrence_type.html_name }}" value="{{ value }}" {% if value == selected_recurrence %}checked{% endif %}>
+                                <span class="bk-segment__title">
+                                    {% if value == 'daily' %}<i class="fas fa-sun"></i>{% elif value == 'weekly' %}<i class="fas fa-calendar-week"></i>{% else %}<i class="fas fa-calendar-days"></i>{% endif %}
+                                    {{ label }}
+                                </span>
+                                <span class="bk-segment__hint">
+                                    {% if value == 'daily' %}Every day in the date range{% elif value == 'weekly' %}Same weekday as the start date{% else %}Same day of each month{% endif %}
+                                </span>
+                            </label>
+                            {% endif %}{% endfor %}
+                        </div>
+                        {% for error in form.recurrence_type.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                    </div>
+                </section>
+
+                <!-- Step 3: dates & time -->
+                <section class="bk-card">
+                    <div class="bk-step">
+                        <div class="bk-step__num">3</div>
+                        <div>
+                            <h2>Date range and time slot</h2>
+                            <p>Up to one year ahead.</p>
+                        </div>
+                    </div>
+                    <div class="bk-grid-2">
+                        <div class="bk-field {% if form.start_date.errors %}has-error{% endif %}">
+                            <label class="bk-label" for="{{ form.start_date.id_for_label }}"><i class="far fa-calendar"></i> First session</label>
+                            {{ form.start_date }}
+                            {% for error in form.start_date.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                        </div>
+                        <div class="bk-field {% if form.end_date.errors %}has-error{% endif %}">
+                            <label class="bk-label" for="{{ form.end_date.id_for_label }}"><i class="far fa-calendar-xmark"></i> Last possible date</label>
+                            {{ form.end_date }}
+                            {% for error in form.end_date.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="bk-grid-2 mt-3">
+                        <div class="bk-field {% if form.start_time.errors %}has-error{% endif %}">
+                            <label class="bk-label" for="{{ form.start_time.id_for_label }}"><i class="far fa-clock"></i> Start</label>
+                            {{ form.start_time }}
+                            {% for error in form.start_time.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                        </div>
+                        <div class="bk-field {% if form.end_time.errors %}has-error{% endif %}">
+                            <label class="bk-label" for="{{ form.end_time.id_for_label }}"><i class="fas fa-flag-checkered"></i> End</label>
+                            {{ form.end_time }}
+                            {% for error in form.end_time.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="bk-field mt-3">
+                        <span class="bk-label">Quick duration</span>
+                        <div class="bk-chips" data-bk-durations data-start="{{ form.start_time.id_for_label }}" data-end="{{ form.end_time.id_for_label }}">
+                            <button type="button" class="bk-chip" data-minutes="60">1 hr</button>
+                            <button type="button" class="bk-chip" data-minutes="120">2 hrs</button>
+                            <button type="button" class="bk-chip" data-minutes="180">3 hrs</button>
+                        </div>
+                    </div>
+                </section>
             </div>
+
+            <aside class="bk-aside">
+                <div class="bk-summary">
+                    <div class="bk-summary__head"><i class="fas fa-receipt"></i> Schedule summary</div>
+                    <div class="bk-summary__body">
+                        <div class="bk-summary__row"><span><i class="fas fa-building"></i> Lab</span><span data-bk-summary="radio" data-name="{{ form.lab.html_name }}" data-placeholder="Not selected"></span></div>
+                        <div class="bk-summary__row"><span><i class="fas fa-heading"></i> Title</span><span data-bk-summary="text" data-source="{{ form.title.id_for_label }}" data-placeholder="Not set"></span></div>
+                        <div class="bk-summary__row"><span><i class="fas fa-repeat"></i> Repeats</span><span data-bk-summary="radio" data-name="{{ form.recurrence_type.html_name }}" data-placeholder="Not set"></span></div>
+                        <div class="bk-summary__row"><span><i class="far fa-calendar"></i> Period</span><span data-bk-summary="daterange" data-start="{{ form.start_date.id_for_label }}" data-end="{{ form.end_date.id_for_label }}" data-placeholder="Not set"></span></div>
+                        <div class="bk-summary__row"><span><i class="far fa-clock"></i> Time</span><span data-bk-summary="timerange" data-start="{{ form.start_time.id_for_label }}" data-end="{{ form.end_time.id_for_label }}" data-placeholder="Not set"></span></div>
+                    </div>
+                    <div class="bk-summary__foot">
+                        <button type="submit" class="bk-btn bk-btn--primary"><i class="fas fa-paper-plane"></i> Submit for approval</button>
+                        <a href="{% url 'home' %}" class="bk-btn bk-btn--ghost"><i class="fas fa-arrow-left"></i> Cancel</a>
+                    </div>
+                </div>
+
+                <div class="bk-tips">
+                    <h3><i class="fas fa-lightbulb"></i> Good to know</h3>
+                    <ul>
+                        <li><i class="fas fa-user-check"></i> Recurring schedules need admin approval. You'll be notified once it's processed.</li>
+                        <li><i class="fas fa-calendar-check"></i> Each occurrence becomes its own lab session once approved.</li>
+                        <li><i class="fas fa-list"></i> Manage or cancel schedules from <a href="{% url 'recurring_sessions_list' %}" style="color:var(--bk-green)">your recurring sessions</a>.</li>
+                    </ul>
+                </div>
+            </aside>
         </div>
     </form>
 </div>
+
+<script src="{% static 'js/booking_forms.js' %}"></script>
 {% endblock %}
