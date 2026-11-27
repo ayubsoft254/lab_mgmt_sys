@@ -1,132 +1,147 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Book a Lab Session{% endblock %}
 
-{% block content %}
-<div class="container py-4">
-    <div class="row mb-4">
-        <div class="col-md-12">
-            <h1>Book a Lab Session</h1>
-            <p class="lead">Schedule a lab session for your class</p>
-        </div>
-    </div>
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/booking_forms.css' %}">
+{% endblock %}
 
-    <div class="row">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">
-                    <h2>Session Booking Form</h2>
-                </div>
-                <div class="card-body">
-                    <form method="post">
-                        {% csrf_token %}
-                        
-                        {% if form.non_field_errors %}
-                            <div class="alert alert-danger">
-                                {% for error in form.non_field_errors %}
-                                    {{ error }}
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                        
-                        <div class="mb-3">
-                            <label for="{{ form.lab.id_for_label }}" class="form-label">Lab</label>
-                            {{ form.lab }}
-                            {% if form.lab.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.lab.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                        
-                        <div class="mb-3">
-                            <label for="{{ form.title.id_for_label }}" class="form-label">Session Title</label>
-                            {{ form.title }}
-                            {% if form.title.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.title.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                        
-                        <div class="mb-3">
-                            <label for="{{ form.date.id_for_label }}" class="form-label">Date</label>
-                            {{ form.date }}
-                            {% if form.date.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.date.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                        
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="{{ form.start_time.id_for_label }}" class="form-label">Start Time</label>
-                                {{ form.start_time }}
-                                {% if form.start_time.errors %}
-                                    <div class="text-danger">
-                                        {% for error in form.start_time.errors %}
-                                            {{ error }}
-                                        {% endfor %}
-                                    </div>
-                                {% endif %}
-                            </div>
-                            
-                            <div class="col-md-6 mb-3">
-                                <label for="{{ form.end_time.id_for_label }}" class="form-label">End Time</label>
-                                {{ form.end_time }}
-                                {% if form.end_time.errors %}
-                                    <div class="text-danger">
-                                        {% for error in form.end_time.errors %}
-                                            {{ error }}
-                                        {% endfor %}
-                                    </div>
-                                {% endif %}
-                            </div>
-                        </div>
-                        
-                        <div class="mt-4">
-                            <button type="submit" class="btn btn-primary">Submit Session Request</button>
-                            <a href="{% url 'home' %}" class="btn btn-secondary">Cancel</a>
-                        </div>
-                    </form>
-                </div>
-            </div>
+{% block content %}
+<div class="bk-page">
+    <header class="bk-hero">
+        <nav class="bk-hero__crumbs" aria-label="Breadcrumb">
+            <a href="{% url 'home' %}">Home</a>
+            <i class="fas fa-chevron-right" style="font-size:0.6rem"></i>
+            <span>Book a lab session</span>
+        </nav>
+        <h1>Book a lab session</h1>
+        <p>Reserve a whole lab for a class, practical or exam.</p>
+        <div class="bk-hero__stats">
+            <span class="bk-hero__stat"><i class="fas fa-building"></i> {{ labs|length }} labs</span>
+            <a href="{% url 'recurring_booking' %}" class="bk-hero__stat text-white text-decoration-none"><i class="fas fa-repeat"></i> Need it every week? Create a recurring session</a>
         </div>
-        
-        <div class="col-md-4">
-            <div class="card">
-                <div class="card-header">
-                    <h2>Session Information</h2>
+    </header>
+
+    <form method="post" novalidate data-bk-form data-bk-min-today="{{ today }}">
+        {% csrf_token %}
+
+        <div class="bk-layout">
+            <div>
+                {% if form.non_field_errors %}
+                <div class="bk-alert bk-alert--error" role="alert">
+                    <i class="fas fa-circle-exclamation"></i>
+                    <div>
+                        <strong>We couldn't schedule this session</strong>
+                        <ul class="mt-1">
+                            {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+                        </ul>
+                    </div>
                 </div>
-                <div class="card-body">
-                    <p>Please note the following:</p>
+                {% endif %}
+
+                <!-- Step 1: lab -->
+                <section class="bk-card">
+                    <div class="bk-step">
+                        <div class="bk-step__num">1</div>
+                        <div>
+                            <h2>Choose a lab</h2>
+                            <p>Capacity shows how many computers are ready to use.</p>
+                        </div>
+                    </div>
+                    <div class="bk-field {% if form.lab.errors %}has-error{% endif %}">
+                        {% include 'components/booking_lab_picker.html' %}
+                        {% for error in form.lab.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                    </div>
+                </section>
+
+                <!-- Step 2: details -->
+                <section class="bk-card">
+                    <div class="bk-step">
+                        <div class="bk-step__num">2</div>
+                        <div>
+                            <h2>Session details</h2>
+                            <p>Tell students and admins what this session is about.</p>
+                        </div>
+                    </div>
+                    <div class="bk-field {% if form.title.errors %}has-error{% endif %}">
+                        <label class="bk-label" for="{{ form.title.id_for_label }}"><i class="fas fa-heading"></i> Session title</label>
+                        {{ form.title }}
+                        {% for error in form.title.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="bk-field {% if form.description.errors %}has-error{% endif %}">
+                        <label class="bk-label" for="{{ form.description.id_for_label }}"><i class="fas fa-align-left"></i> Notes <span class="bk-optional">(optional)</span></label>
+                        {{ form.description }}
+                        {% for error in form.description.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                    </div>
+                </section>
+
+                <!-- Step 3: schedule -->
+                <section class="bk-card">
+                    <div class="bk-step">
+                        <div class="bk-step__num">3</div>
+                        <div>
+                            <h2>Schedule</h2>
+                            <p>Sessions can't overlap another session in the same lab.</p>
+                        </div>
+                    </div>
+                    <div class="bk-grid-3">
+                        <div class="bk-field {% if form.date.errors %}has-error{% endif %}">
+                            <label class="bk-label" for="{{ form.date.id_for_label }}"><i class="far fa-calendar"></i> Date</label>
+                            {{ form.date }}
+                            {% for error in form.date.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                        </div>
+                        <div class="bk-field {% if form.start_time.errors %}has-error{% endif %}">
+                            <label class="bk-label" for="{{ form.start_time.id_for_label }}"><i class="far fa-clock"></i> Start</label>
+                            {{ form.start_time }}
+                            {% for error in form.start_time.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                        </div>
+                        <div class="bk-field {% if form.end_time.errors %}has-error{% endif %}">
+                            <label class="bk-label" for="{{ form.end_time.id_for_label }}"><i class="fas fa-flag-checkered"></i> End</label>
+                            {{ form.end_time }}
+                            {% for error in form.end_time.errors %}<div class="bk-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="bk-field mt-3">
+                        <span class="bk-label">Quick duration</span>
+                        <div class="bk-chips" data-bk-durations data-start="{{ form.start_time.id_for_label }}" data-end="{{ form.end_time.id_for_label }}">
+                            <button type="button" class="bk-chip" data-minutes="60">1 hr</button>
+                            <button type="button" class="bk-chip" data-minutes="120">2 hrs</button>
+                            <button type="button" class="bk-chip" data-minutes="180">3 hrs</button>
+                            <button type="button" class="bk-chip" data-minutes="240">4 hrs</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <aside class="bk-aside">
+                <div class="bk-summary">
+                    <div class="bk-summary__head"><i class="fas fa-receipt"></i> Session summary</div>
+                    <div class="bk-summary__body">
+                        <div class="bk-summary__row"><span><i class="fas fa-building"></i> Lab</span><span data-bk-summary="radio" data-name="{{ form.lab.html_name }}" data-placeholder="Not selected"></span></div>
+                        <div class="bk-summary__row"><span><i class="fas fa-heading"></i> Title</span><span data-bk-summary="text" data-source="{{ form.title.id_for_label }}" data-placeholder="Not set"></span></div>
+                        <div class="bk-summary__row"><span><i class="far fa-calendar"></i> Date</span><span data-bk-summary="date" data-source="{{ form.date.id_for_label }}" data-placeholder="Not set"></span></div>
+                        <div class="bk-summary__row"><span><i class="far fa-clock"></i> Time</span><span data-bk-summary="timerange" data-start="{{ form.start_time.id_for_label }}" data-end="{{ form.end_time.id_for_label }}" data-placeholder="Not set"></span></div>
+                        <div class="bk-summary__row"><span><i class="fas fa-hourglass-half"></i> Duration</span><span data-bk-summary="duration" data-start="{{ form.start_time.id_for_label }}" data-end="{{ form.end_time.id_for_label }}" data-placeholder="—"></span></div>
+                    </div>
+                    <div class="bk-summary__foot">
+                        <button type="submit" class="bk-btn bk-btn--primary"><i class="fas fa-paper-plane"></i> Submit for approval</button>
+                        <a href="{% url 'home' %}" class="bk-btn bk-btn--ghost"><i class="fas fa-arrow-left"></i> Cancel</a>
+                    </div>
+                </div>
+
+                <div class="bk-tips">
+                    <h3><i class="fas fa-lightbulb"></i> Good to know</h3>
                     <ul>
-                        <li>Lab session requests require approval from an administrator.</li>
-                        <li>When approved, any conflicting computer bookings will be automatically cancelled.</li>
-                        <li>Students will be notified if their bookings are affected.</li>
-                        <li>Lab sessions take priority over individual computer bookings.</li>
-                        <li>You will receive a notification once your session is approved.</li>
+                        <li><i class="fas fa-user-check"></i> An administrator reviews each request. You'll get an email once it's approved.</li>
+                        <li><i class="fas fa-arrows-rotate"></i> Once approved, conflicting computer bookings are cancelled and students are notified.</li>
+                        <li><i class="fas fa-star"></i> Lab sessions take priority over individual bookings.</li>
                     </ul>
                 </div>
-            </div>
+            </aside>
         </div>
-    </div>
+    </form>
 </div>
 
-<script>
-    // Add Bootstrap classes to form elements
-    document.addEventListener('DOMContentLoaded', function() {
-        var formElements = document.querySelectorAll('select, input[type="text"], input[type="date"], input[type="time"]');
-        formElements.forEach(function(element) {
-            element.classList.add('form-control');
-        });
-    });
-</script>
+<script src="{% static 'js/booking_forms.js' %}"></script>
 {% endblock %}
