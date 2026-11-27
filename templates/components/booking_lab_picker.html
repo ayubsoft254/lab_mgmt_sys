@@ -1,0 +1,25 @@
+{# Lab card picker used by the lecturer and recurring session forms. Needs: form, labs, selected_lab_id #}
+<div class="bk-lab-grid" data-bk-pick role="radiogroup" aria-label="Labs">
+    {% for lab in labs %}
+    <label class="bk-lab" data-label="{{ lab.name }}">
+        <input type="radio" name="{{ form.lab.html_name }}" value="{{ lab.id }}"
+               {% if lab.id|stringformat:"s" == selected_lab_id %}checked{% endif %}>
+        <div class="bk-lab__head">
+            <div>
+                <div class="bk-lab__name">{{ lab.name }}</div>
+                <div class="bk-lab__loc"><i class="fas fa-location-dot"></i> {{ lab.location }}</div>
+            </div>
+            <span class="bk-pc__check"><i class="fas fa-check"></i></span>
+        </div>
+        <div class="bk-meter" aria-hidden="true">
+            <span style="width: {% widthratio lab.available_computers lab.total_computers 100 %}%"></span>
+        </div>
+        <div class="bk-lab__meta">
+            <span><strong>{{ lab.available_computers }}</strong> of {{ lab.total_computers }} computers ready</span>
+            <span><i class="fas fa-users"></i> {{ lab.capacity }}</span>
+        </div>
+    </label>
+    {% empty %}
+    <div class="bk-empty"><i class="fas fa-building"></i> No labs have been set up yet.</div>
+    {% endfor %}
+</div>
