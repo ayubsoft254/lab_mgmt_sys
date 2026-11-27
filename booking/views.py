@@ -23,7 +23,8 @@ from .forms import (
 from .email_utils import (
     send_booking_approval_email, send_booking_rejection_email,
     send_session_approval_email, send_session_rejection_email,
-    send_booking_cancellation_email, send_session_cancellation_email
+    send_booking_cancellation_email, send_session_cancellation_email,
+    notify_admins_new_request
 )
  
 class LandingPageView(TemplateView):
@@ -192,7 +193,8 @@ def student_booking_view(request, lab_id, computer_id=None):
                     notification_type='new_booking',
                     booking=booking  # Add direct reference to booking
                 )
-            
+            notify_admins_new_request('computer_booking', booking)
+
             return redirect('booking_success', booking_id=booking.id)
     else:
         initial_data = {}
@@ -200,12 +202,38 @@ def student_booking_view(request, lab_id, computer_id=None):
             initial_data['computer'] = computer.id
         
         form = ComputerBookingForm(lab_id=lab_id, initial=initial_data)
-    
+
+    now = timezone.now()
+    computers = list(Computer.objects.filter(lab=lab).order_by('computer_number'))
+    in_use_ids = set(ComputerBooking.objects.filter(
+        computer__lab=lab,
+        is_approved=True,
+        is_cancelled=False,
+        start_time__lte=now,
+        end_time__gt=now,
+    ).values_list('computer_id', flat=True))
+    for pc in computers:
+        pc.in_use_now = pc.id in in_use_ids
+
+    selected_computer_id = form['computer'].value()
+
     return render(request, 'student_booking.html', {
         'form': form,
         'lab': lab,
-        'computer': computer
+        'computer': computer,
+        'computers': computers,
+        'selected_computer_id': str(selected_computer_id) if selected_computer_id else '',
+        'available_count': sum(1 for pc in computers if pc.status == 'available'),
+        'today': timezone.localdate().isoformat(),
     })
+
+def _labs_with_stats():
+    """Labs annotated with computer counts, for the lab picker on session forms."""
+    from django.db.models import Count, Q
+    return Lab.objects.annotate(
+        total_computers=Count('computers', distinct=True),
+        available_computers=Count('computers', filter=Q(computers__status='available'), distinct=True),
+    ).order_by('name')
 
 @login_required
 def lecturer_booking_view(request):
@@ -231,7 +259,8 @@ def lecturer_booking_view(request):
                         notification_type='session_booked',
                         lab_session=session  # Add direct reference to session
                     )
-                
+                notify_admins_new_request('lab_session', session)
+
                 messages.success(request, "Lab session request submitted for approval")
                 return redirect('home')
             except ValidationError as e:
@@ -240,8 +269,13 @@ def lecturer_booking_view(request):
                         messages.error(request, error)
     else:
         form = LabSessionForm()
-    
-    return render(request, 'lecturer_booking.html', {'form': form})
+
+    return render(request, 'lecturer_booking.html', {
+        'form': form,
+        'labs': _labs_with_stats(),
+        'selected_lab_id': str(form['lab'].value() or ''),
+        'today': timezone.localdate().isoformat(),
+    })
 
 @login_required
 def booking_success_view(request, booking_id):
@@ -654,7 +688,8 @@ def recurring_booking_view(request):
                         notification_type='recurring_session_created',  # Updated type
                         recurring_session=recurring_session  # Add direct reference
                     )
-                
+                notify_admins_new_request('recurring_session', recurring_session)
+
                 messages.success(request, "Recurring session request submitted for approval")
                 return redirect('home')
             except ValidationError as e:
@@ -663,8 +698,14 @@ def recurring_booking_view(request):
                         messages.error(request, error)
     else:
         form = RecurringSessionForm()
-    
-    return render(request, 'recurring_booking.html', {'form': form})
+
+    return render(request, 'recurring_booking.html', {
+        'form': form,
+        'labs': _labs_with_stats(),
+        'selected_lab_id': str(form['lab'].value() or ''),
+        'selected_recurrence': form['recurrence_type'].value() or '',
+        'today': timezone.localdate().isoformat(),
+    })
 
 @login_required
 def recurring_sessions_list_view(request):
@@ -741,9 +782,17 @@ def approve_recurring_session_view(request, session_id):
         return redirect('home')
     
     recurring_session = get_object_or_404(RecurringSession, id=session_id)
+    if recurring_session.is_approved:
+        messages.info(request, "This recurring session is already approved")
+        return redirect('admin_dashboard')
+
     recurring_session.is_approved = True
-    recurring_session.save()
-    
+    try:
+        recurring_session.save()
+    except ValidationError as e:
+        messages.error(request, f"Could not approve '{recurring_session.title}': {' '.join(e.messages)}")
+        return redirect('admin_dashboard')
+
     # Create notification with direct reference
     Notification.objects.create(
         user=recurring_session.lecturer,
@@ -851,10 +900,15 @@ def bulk_approve_recurring_sessions_view(request):
         pending_recurring_sessions = RecurringSession.objects.filter(is_approved=False)
         
         count = 0
+        failed = []
         for session in pending_recurring_sessions:
             session.is_approved = True
-            session.save()
-            
+            try:
+                session.save()
+            except ValidationError:
+                failed.append(session.title)
+                continue
+
             # Create notification
             Notification.objects.create(
                 user=session.lecturer,
@@ -865,6 +919,8 @@ def bulk_approve_recurring_sessions_view(request):
             count += 1
         
         messages.success(request, f"{count} recurring sessions approved successfully")
+        if failed:
+            messages.error(request, f"Could not approve (conflicts with existing sessions): {', '.join(failed)}")
     
     return redirect('admin_dashboard')
 
