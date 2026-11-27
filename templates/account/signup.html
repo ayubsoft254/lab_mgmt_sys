@@ -1,178 +1,233 @@
-{% load i18n %}
+{% extends "base.html" %}
+{% load i18n static %}
 
-{% block account_content %}
-<style>
-/* Base Styles */
-body {
-    margin: 0;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background-color: #f9fafb;
-}
+{% block title %}{% trans "Create your account" %} - TTU Computer Lab{% endblock %}
 
-/* Container */
-.signup-container {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
-    padding: 20px;
-}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/auth_forms.css' %}">
+{% endblock %}
 
-/* Card */
-.signup-card {
-    width: 100%;
-    max-width: 400px;
-    background-color: #ffffff;
-    padding: 30px;
-    border-radius: 12px;
-    box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1);
-    border-top: 5px solid #047857; /* Green top border */
-}
+{% block content %}
+<div class="au-wrap">
+    <div class="au-shell">
 
-/* Title */
-.signup-title {
-    text-align: center;
-    color: #047857; /* Green */
-    font-size: 28px;
-    font-weight: bold;
-    margin-bottom: 20px;
-}
+        <!-- Brand panel -->
+        <aside class="au-brand">
+            <div class="au-brand__logo">
+                <img src="{% static 'img/logo.png' %}" alt="">
+                <span>TTU Computer Lab</span>
+            </div>
+            <div>
+                <h2>Book lab time in seconds.</h2>
+                <p>One account for computer bookings, lab sessions and everything in between.</p>
+            </div>
+            <ul class="au-perks">
+                <li>
+                    <i class="fas fa-desktop"></i>
+                    <div><strong>Reserve a computer</strong><span>Pick an available PC and a time slot that suits you.</span></div>
+                </li>
+                <li>
+                    <i class="fas fa-chalkboard-user"></i>
+                    <div><strong>Schedule lab sessions</strong><span>Lecturers can book whole labs, once or every week.</span></div>
+                </li>
+                <li>
+                    <i class="fas fa-bell"></i>
+                    <div><strong>Stay in the loop</strong><span>Get notified the moment your booking is approved.</span></div>
+                </li>
+            </ul>
+        </aside>
 
-/* Form */
-.signup-form {
-    display: flex;
-    flex-direction: column;
-}
+        <!-- Form panel -->
+        <section class="au-form">
+            <div class="au-form__head">
+                <h1>{% trans "Create your account" %}</h1>
+                <p>{% trans "Already registered?" %} <a href="{% url 'account_login' %}">{% trans "Sign in" %}</a></p>
+            </div>
 
-/* Group */
-.form-group {
-    margin-bottom: 15px;
-}
+            <form method="POST" action="{% url 'account_signup' %}" novalidate id="signupForm">
+                {% csrf_token %}
+                {% if redirect_field_value %}
+                    <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">
+                {% endif %}
 
-.form-group label {
-    display: block;
-    margin-bottom: 6px;
-    font-size: 14px;
-    color: #374151; /* Gray-700 */
-}
+                {% if form.non_field_errors %}
+                <div class="au-alert" role="alert">
+                    <i class="fas fa-circle-exclamation mt-1"></i>
+                    <ul>{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                </div>
+                {% endif %}
 
-.form-group input {
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid #d1d5db; /* Gray-300 */
-    border-radius: 8px;
-    font-size: 14px;
-    color: #374151;
-    background-color: #f9fafb;
-}
+                <!-- Role -->
+                <div class="au-section-label">{% trans "I am a" %}</div>
+                <div class="au-roles" role="radiogroup" aria-label="{% trans 'Account type' %}">
+                    <label class="au-role">
+                        <input type="radio" name="{{ form.role.html_name }}" value="student" data-domain="students.ttu.ac.ke"
+                               {% if form.role.value == 'student' or not form.role.value %}checked{% endif %}>
+                        <span class="au-role__icon"><i class="fas fa-user-graduate"></i></span>
+                        <span>
+                            <span class="au-role__title">{% trans "Student" %}</span>
+                            <span class="au-role__hint">@students.ttu.ac.ke</span>
+                        </span>
+                    </label>
+                    <label class="au-role">
+                        <input type="radio" name="{{ form.role.html_name }}" value="lecturer" data-domain="ttu.ac.ke"
+                               {% if form.role.value == 'lecturer' %}checked{% endif %}>
+                        <span class="au-role__icon"><i class="fas fa-chalkboard-user"></i></span>
+                        <span>
+                            <span class="au-role__title">{% trans "Lecturer" %}</span>
+                            <span class="au-role__hint">@ttu.ac.ke</span>
+                        </span>
+                    </label>
+                </div>
+                {% for error in form.role.errors %}<div class="au-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
 
-.form-group input:focus {
-    outline: none;
-    border-color: #047857;
-    box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2);
-}
+                <!-- Personal details -->
+                <div class="au-section-label">{% trans "Your details" %}</div>
+                <div class="au-grid au-grid--name">
+                    <div class="au-field {% if form.salutation.errors %}has-error{% endif %}">
+                        <label for="{{ form.salutation.id_for_label }}">{% trans "Title" %}</label>
+                        {{ form.salutation }}
+                        {% for error in form.salutation.errors %}<div class="au-error">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="au-field {% if form.first_name.errors %}has-error{% endif %}">
+                        <label for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+                        {{ form.first_name }}
+                        {% for error in form.first_name.errors %}<div class="au-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="au-field {% if form.last_name.errors %}has-error{% endif %}">
+                        <label for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
+                        {{ form.last_name }}
+                        {% for error in form.last_name.errors %}<div class="au-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                    </div>
+                </div>
 
-/* Button */
-.submit-button {
-    padding: 10px;
-    background-color: #047857;
-    color: #ffffff;
-    border: none;
-    border-radius: 8px;
-    font-weight: bold;
-    cursor: pointer;
-    transition: background-color 0.3s;
-    font-size: 16px;
-    margin-top: 10px;
-}
+                <!-- Account -->
+                <div class="au-section-label">{% trans "Account" %}</div>
+                <div class="au-grid">
+                    <div class="au-field {% if form.email.errors %}has-error{% endif %}">
+                        <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+                        {{ form.email }}
+                        {% if form.email.errors %}
+                            {% for error in form.email.errors %}<div class="au-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                        {% else %}
+                            <div class="au-hint" id="emailHint">{% trans "Use your" %} <strong>@<span data-domain-text>students.ttu.ac.ke</span></strong> {% trans "address. We'll send a verification link." %}</div>
+                        {% endif %}
+                    </div>
+                    <div class="au-field {% if form.username.errors %}has-error{% endif %}">
+                        <label for="{{ form.username.id_for_label }}">{% trans "Username" %}</label>
+                        {{ form.username }}
+                        {% for error in form.username.errors %}<div class="au-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="au-grid au-grid--2">
+                        <div class="au-field {% if form.password1.errors %}has-error{% endif %}">
+                            <label for="{{ form.password1.id_for_label }}">{% trans "Password" %}</label>
+                            <div class="au-pass">
+                                {{ form.password1 }}
+                                <button type="button" class="au-pass__toggle" data-toggle-pass="{{ form.password1.id_for_label }}" aria-label="{% trans 'Show password' %}"><i class="far fa-eye"></i></button>
+                            </div>
+                            <div class="au-meter" id="passMeter" data-score="0" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                            {% if form.password1.errors %}
+                                {% for error in form.password1.errors %}<div class="au-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                            {% else %}
+                                <div class="au-hint" id="passHint">{% trans "At least 8 characters, not all numbers." %}</div>
+                            {% endif %}
+                        </div>
+                        <div class="au-field {% if form.password2.errors %}has-error{% endif %}">
+                            <label for="{{ form.password2.id_for_label }}">{% trans "Confirm password" %}</label>
+                            <div class="au-pass">
+                                {{ form.password2 }}
+                                <button type="button" class="au-pass__toggle" data-toggle-pass="{{ form.password2.id_for_label }}" aria-label="{% trans 'Show password' %}"><i class="far fa-eye"></i></button>
+                            </div>
+                            {% for error in form.password2.errors %}<div class="au-error"><i class="fas fa-circle-xmark"></i> {{ error }}</div>{% endfor %}
+                            <div class="au-hint au-match" id="passMatch" aria-live="polite"></div>
+                        </div>
+                    </div>
+                </div>
 
-.submit-button:hover {
-    background-color: #065f46;
-}
+                <button type="submit" class="au-submit" id="signupSubmit">
+                    <i class="fas fa-user-plus"></i> {% trans "Create account" %}
+                </button>
 
-/* Error Box */
-.error-box {
-    background-color: #fee2e2;
-    color: #b91c1c;
-    border: 1px solid #fca5a5;
-    padding: 10px;
-    border-radius: 8px;
-    margin-bottom: 15px;
-    font-size: 14px;
-}
-
-/* Link */
-.login-link {
-    text-align: center;
-    margin-top: 20px;
-    font-size: 14px;
-}
-
-.login-link a {
-    color: #047857;
-    font-weight: 500;
-    text-decoration: none;
-}
-
-.login-link a:hover {
-    text-decoration: underline;
-}
-</style>
-
-<div class="signup-container">
-  <div class="signup-card">
-
-    <h2 class="signup-title">{% trans "Sign Up" %}</h2>
-
-    <form method="POST" action="{% url 'account_signup' %}" class="signup-form">
-      {% csrf_token %}
-
-      {% if form.non_field_errors %}
-        <div class="error-box">
-          {{ form.non_field_errors }}
-        </div>
-      {% endif %}
-
-      {% for field in form %}
-        <div class="form-group">
-          <label for="{{ field.id_for_label }}">
-            {{ field.label }}
-          </label>
-          {{ field }}
-          {% if field.errors %}
-            <p style="color: #b91c1c; font-size: 12px; margin-top: 5px;">{{ field.errors|striptags }}</p>
-          {% endif %}
-        </div>
-      {% endfor %}
-
-      <div class="mb-4">
-        <label for="id_salutation" class="block text-sm font-medium text-gray-700">Salutation</label>
-        <select name="salutation" id="id_salutation" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-ttu-green focus:border-ttu-green">
-            <option value="" selected>None</option>
-            <option value="Mr.">Mr.</option>
-            <option value="Mrs.">Mrs.</option>
-            <option value="Ms.">Ms.</option>
-            <option value="Dr.">Dr.</option>
-            <option value="Prof.">Prof.</option>
-            <option value="Eng.">Eng.</option>
-            <option value="Hon.">Hon.</option>
-        </select>
-      </div>
-
-      <button type="submit" class="submit-button">
-        {% trans "Create Account" %}
-      </button>
-
-      <div class="login-link">
-        <p>
-          <a href="{% url 'account_login' %}">
-            {% trans "Already have an account? Sign in" %}
-          </a>
-        </p>
-      </div>
-
-    </form>
-
-  </div>
+                <p class="au-terms">
+                    {% trans "By creating an account you agree to our" %}
+                    <a href="{% url 'terms_conditions' %}" target="_blank" rel="noopener">{% trans "Terms" %}</a>
+                    {% trans "and" %}
+                    <a href="{% url 'privacy_policy' %}" target="_blank" rel="noopener">{% trans "Privacy Policy" %}</a>.
+                </p>
+            </form>
+        </section>
+    </div>
 </div>
+
+<script>
+(function () {
+    var form = document.getElementById('signupForm');
+    var email = document.getElementById('{{ form.email.id_for_label }}');
+    var p1 = document.getElementById('{{ form.password1.id_for_label }}');
+    var p2 = document.getElementById('{{ form.password2.id_for_label }}');
+    var meter = document.getElementById('passMeter');
+    var match = document.getElementById('passMatch');
+
+    // Role -> email domain hint and placeholder
+    function syncRole() {
+        var checked = form.querySelector('input[name="{{ form.role.html_name }}"]:checked');
+        if (!checked) return;
+        var domain = checked.dataset.domain;
+        document.querySelectorAll('[data-domain-text]').forEach(function (el) { el.textContent = domain; });
+        if (email) email.placeholder = 'you@' + domain;
+    }
+    form.querySelectorAll('input[name="{{ form.role.html_name }}"]').forEach(function (r) {
+        r.addEventListener('change', syncRole);
+    });
+    syncRole();
+
+    // Show / hide password
+    document.querySelectorAll('[data-toggle-pass]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var input = document.getElementById(btn.dataset.togglePass);
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.innerHTML = show ? '<i class="far fa-eye-slash"></i>' : '<i class="far fa-eye"></i>';
+            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        });
+    });
+
+    // Strength meter (guidance only; the server enforces the real rules)
+    function score(pw) {
+        if (!pw) return 0;
+        var s = 0;
+        if (pw.length >= 8) s++;
+        if (pw.length >= 12) s++;
+        if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++;
+        if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) s++;
+        if (/^\d+$/.test(pw) || pw.length < 8) s = Math.min(s, 1);
+        return Math.max(1, Math.min(4, s));
+    }
+    function syncPasswords() {
+        if (meter && p1) meter.dataset.score = score(p1.value);
+        if (match && p1 && p2) {
+            if (!p2.value) {
+                match.textContent = '';
+                match.className = 'au-hint au-match';
+            } else if (p1.value === p2.value) {
+                match.innerHTML = '<i class="fas fa-check"></i> Passwords match';
+                match.className = 'au-hint au-match is-ok';
+            } else {
+                match.innerHTML = '<i class="fas fa-xmark"></i> Passwords don\'t match yet';
+                match.className = 'au-hint au-match is-bad';
+            }
+        }
+    }
+    if (p1) p1.addEventListener('input', syncPasswords);
+    if (p2) p2.addEventListener('input', syncPasswords);
+    syncPasswords();
+
+    // Avoid double submits
+    form.addEventListener('submit', function () {
+        var btn = document.getElementById('signupSubmit');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating account…';
+    });
+})();
+</script>
 {% endblock %}
