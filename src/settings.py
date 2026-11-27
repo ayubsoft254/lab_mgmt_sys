@@ -47,7 +47,13 @@ SECRET_KEY = config("DJANGO_SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config("DJANGO_DEBUG", cast=bool, default=False)
-BASE_URL = config("BASE_URL", default=None)
+# Public address of the site, used to build links in emails (no trailing slash).
+SITE_DOMAIN = config("SITE_DOMAIN", default="ictlabs.ttu.ac.ke")
+SITE_NAME = config("SITE_NAME", default="TTU Computer Lab")
+BASE_URL = (config("BASE_URL", default="") or f"https://{SITE_DOMAIN}").rstrip("/")
+# A localhost BASE_URL in production would put unusable links in emails.
+if not DEBUG and any(h in BASE_URL for h in ("localhost", "127.0.0.1", "0.0.0.0")):
+    BASE_URL = f"https://{SITE_DOMAIN}"
 
 ALLOWED_HOSTS = config(
     "DJANGO_ALLOWED_HOSTS",
@@ -147,6 +153,8 @@ ACCOUNT_LOGIN_METHODS = {'email', 'username'}  # New way to define allowed login
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*', 'password2*']  # New signup fields format
 
 ACCOUNT_EMAIL_SUBJECT_PREFIX = "[TTU Computer Lab]"
+# Verification / password-reset links must use https in production
+ACCOUNT_DEFAULT_HTTP_PROTOCOL = "http" if DEBUG else "https"
 
 ACCOUNT_EMAIL_NOTIFICATIONS = True
 ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = False
