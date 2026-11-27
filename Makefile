@@ -43,7 +43,9 @@ backup: ## Dump the PostgreSQL database to ./backups (gzipped)
 	$(COMPOSE) exec -T db sh -c 'pg_dump -U "$$POSTGRES_USER" "$$POSTGRES_DB"' | gzip > $$file && \
 	echo "Database backed up to $$file"
 
-restart: ## Restart the app containers (runs migrate + collectstatic on start)
+restart: ## Apply docker-compose.yml/.env changes and restart the app (runs migrate + collectstatic)
+	@# "up -d" recreates containers whose config/env changed; "restart" reloads code in the rest.
+	$(COMPOSE) up -d --no-build $(APP_SERVICES)
 	$(COMPOSE) restart $(APP_SERVICES)
 
 wait: ## Wait until the web app answers (up to ~2 minutes)
