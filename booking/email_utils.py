@@ -396,3 +396,170 @@ def send_system_maintenance_notification():
     except Exception as e:
         logger.error(f"Failed to send system maintenance notification: {str(e)}")
         return False
+
+
+# ---------------------------------------------------------------------------
+# Admin notifications for new booking requests
+# ---------------------------------------------------------------------------
+
+def _get_admin_recipients(lab=None):
+    """
+    Collect the email addresses of admins who should hear about a new request.
+
+    - Super admins always receive it.
+    - Lab admins receive it if they manage the lab (or manage no specific labs,
+      i.e. they are general admins).
+    - settings.ADMIN_USER_EMAIL is always included when configured.
+    """
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+    User = get_user_model()
+
+    admins = (
+        User.objects.filter(Q(is_admin=True) | Q(is_super_admin=True), is_active=True)
+        .exclude(email__isnull=True)
+        .exclude(email='')
+        .prefetch_related('managed_labs')
+        .distinct()
+    )
+
+    recipients = set()
+    for admin in admins:
+        if admin.is_super_admin or lab is None:
+            recipients.add(admin.email.lower())
+            continue
+        managed_ids = {l.id for l in admin.managed_labs.all()}
+        if not managed_ids or lab.id in managed_ids:
+            recipients.add(admin.email.lower())
+
+    fallback = getattr(settings, 'ADMIN_USER_EMAIL', None)
+    if fallback:
+        recipients.add(fallback.lower())
+
+    return sorted(recipients)
+
+
+def _build_new_request_email(kind, obj):
+    """Return (subject, context, lab) for a newly created booking/session request."""
+    base_url = (settings.BASE_URL or '').rstrip('/')
+    dashboard_url = f"{base_url}/Dashboard/" if base_url else "#"
+    local = timezone.localtime
+
+    if kind == 'computer_booking':
+        requester = obj.student
+        lab = obj.computer.lab
+        subject = f"New Computer Booking Request - {obj.computer}"
+        details = [
+            ('Lab', f"{lab.name} ({lab.location})"),
+            ('Computer', f"#{obj.computer.computer_number}"),
+            ('Date', local(obj.start_time).strftime('%A, %B %d, %Y')),
+            ('Time', f"{local(obj.start_time).strftime('%I:%M %p')} - {local(obj.end_time).strftime('%I:%M %p')}"),
+            ('Purpose', obj.purpose or 'Not specified'),
+        ]
+        headline = 'New computer booking request'
+    elif kind == 'lab_session':
+        requester = obj.lecturer
+        lab = obj.lab
+        subject = f"New Lab Session Request - {obj.title}"
+        details = [
+            ('Session', obj.title),
+            ('Lab', f"{lab.name} ({lab.location})"),
+            ('Date', local(obj.start_time).strftime('%A, %B %d, %Y')),
+            ('Time', f"{local(obj.start_time).strftime('%I:%M %p')} - {local(obj.end_time).strftime('%I:%M %p')}"),
+            ('Description', obj.description or 'Not provided'),
+        ]
+        headline = 'New lab session request'
+    elif kind == 'recurring_session':
+        requester = obj.lecturer
+        lab = obj.lab
+        subject = f"New Recurring Session Request - {obj.title}"
+        details = [
+            ('Session', obj.title),
+            ('Lab', f"{lab.name} ({lab.location})"),
+            ('Repeats', obj.get_recurrence_type_display()),
+            ('Period', f"{obj.start_date.strftime('%B %d, %Y')} - {obj.end_date.strftime('%B %d, %Y')}"),
+            ('Time', f"{obj.start_time.strftime('%I:%M %p')} - {obj.end_time.strftime('%I:%M %p')}"),
+        ]
+        headline = 'New recurring session request'
+    else:
+        raise ValueError(f"Unknown booking kind: {kind}")
+
+    requester_name = requester.get_full_name() or requester.username
+    context = {
+        'headline': headline,
+        'requester_name': requester_name,
+        'requester_email': requester.email,
+        'requester_role': 'Student' if kind == 'computer_booking' else 'Lecturer',
+        'details': details,
+        'submitted_at': local(obj.created_at).strftime('%B %d, %Y at %I:%M %p') if obj.created_at else '',
+        'dashboard_url': dashboard_url,
+    }
+    return subject, context, lab
+
+
+def _send_new_request_admin_email(kind, obj_id):
+    """Worker: load the object fresh and email the relevant admins."""
+    from .models import ComputerBooking, LabSession, RecurringSession
+
+    model = {
+        'computer_booking': ComputerBooking,
+        'lab_session': LabSession,
+        'recurring_session': RecurringSession,
+    }[kind]
+
+    try:
+        obj = model.objects.get(pk=obj_id)
+        subject, context, lab = _build_new_request_email(kind, obj)
+        recipients = _get_admin_recipients(lab)
+        if not recipients:
+            logger.warning(f"No admin recipients for new {kind} {obj_id}; skipping email")
+            return False
+
+        html_message = render_to_string('emails/admin_new_booking.html', context)
+        text_message = render_to_string('emails/admin_new_booking.txt', context)
+
+        email = EmailMultiAlternatives(
+            subject=subject,
+            body=text_message,
+            from_email=settings.EMAIL_HOST_USER,
+            to=[recipients[0]],
+            bcc=recipients[1:],
+            reply_to=[context['requester_email']] if context['requester_email'] else None,
+        )
+        email.attach_alternative(html_message, "text/html")
+        email.send(fail_silently=False)
+        logger.info(f"Admin notification for new {kind} {obj_id} sent to {len(recipients)} recipient(s)")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to send admin notification for new {kind} {obj_id}: {e}")
+        return False
+    finally:
+        # This runs in its own thread, which owns its own DB connection.
+        from django.db import connection
+        connection.close()
+
+
+def notify_admins_new_request(kind, obj):
+    """
+    Email admins that a new booking/session request was submitted.
+
+    Sending happens in a background thread after the DB transaction commits,
+    so a slow SMTP server never delays the user's request.
+
+    Args:
+        kind: 'computer_booking', 'lab_session' or 'recurring_session'
+        obj: the saved model instance
+    """
+    import threading
+    from django.db import transaction
+
+    obj_id = obj.pk
+
+    def _dispatch():
+        threading.Thread(
+            target=_send_new_request_admin_email,
+            args=(kind, obj_id),
+            daemon=True,
+        ).start()
+
+    transaction.on_commit(_dispatch)
