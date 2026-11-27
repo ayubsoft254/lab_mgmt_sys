@@ -229,15 +229,39 @@ class CustomUserCreationForm(forms.ModelForm):
         ('lecturer', 'Lecturer'),
     ]
     
-    password1 = forms.CharField(label='Password', widget=forms.PasswordInput)
-    password2 = forms.CharField(label='Confirm Password', widget=forms.PasswordInput)
+    password1 = forms.CharField(
+        label='Password',
+        strip=False,
+        widget=forms.PasswordInput(attrs={'autocomplete': 'new-password', 'placeholder': 'Create a password'}),
+    )
+    password2 = forms.CharField(
+        label='Confirm Password',
+        strip=False,
+        widget=forms.PasswordInput(attrs={'autocomplete': 'new-password', 'placeholder': 'Repeat your password'}),
+    )
     role = forms.ChoiceField(choices=ROLE_CHOICES, widget=forms.RadioSelect)
 
     class Meta:
         model = User
-        fields = ('username', 'email')
-        labels = {'email': 'Email (Required)'}
-        help_texts = {'email': ''}
+        fields = ('salutation', 'first_name', 'last_name', 'username', 'email')
+        labels = {
+            'email': 'Institutional email',
+            'first_name': 'First name',
+            'last_name': 'Last name',
+        }
+        help_texts = {'email': '', 'username': ''}
+        widgets = {
+            'first_name': forms.TextInput(attrs={'autocomplete': 'given-name', 'placeholder': 'Jane'}),
+            'last_name': forms.TextInput(attrs={'autocomplete': 'family-name', 'placeholder': 'Wanjiku'}),
+            'username': forms.TextInput(attrs={'autocomplete': 'username', 'placeholder': 'e.g. jwanjiku'}),
+            'email': forms.EmailInput(attrs={'autocomplete': 'email', 'placeholder': 'you@students.ttu.ac.ke'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['first_name'].required = True
+        self.fields['last_name'].required = True
+        self.fields['salutation'].required = False
 
     def clean_email(self):
         email = self.cleaned_data.get('email', '').lower().strip()
@@ -257,6 +281,17 @@ class CustomUserCreationForm(forms.ModelForm):
 
         if password1 and password2 and password1 != password2:
             raise ValidationError("Passwords do not match.")
+
+        # Enforce AUTH_PASSWORD_VALIDATORS (length, common, numeric, similarity)
+        if password2:
+            from django.contrib.auth.password_validation import validate_password
+            candidate = User(
+                username=self.cleaned_data.get('username', ''),
+                email=self.cleaned_data.get('email', ''),
+                first_name=self.cleaned_data.get('first_name', ''),
+                last_name=self.cleaned_data.get('last_name', ''),
+            )
+            validate_password(password2, user=candidate)
 
         return password2
 
