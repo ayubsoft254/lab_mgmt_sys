@@ -52,7 +52,7 @@ services:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-change-me-in-production}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,127.0.0.1:7557,[::1]}
-      BASE_URL: ${BASE_URL:-http://localhost:7557}
+      BASE_URL: ${BASE_URL:-https://ictlabs.ttu.ac.ke}
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/0
       EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
@@ -85,6 +85,7 @@ services:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-change-me-in-production}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,127.0.0.1:7557,[::1]}
+      BASE_URL: ${BASE_URL:-https://ictlabs.ttu.ac.ke}
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/0
       EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
@@ -113,6 +114,7 @@ services:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-change-me-in-production}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,127.0.0.1:7557,[::1]}
+      BASE_URL: ${BASE_URL:-https://ictlabs.ttu.ac.ke}
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/0
       EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
