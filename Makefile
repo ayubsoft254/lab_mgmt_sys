@@ -62,8 +62,12 @@ static: ## Collect static files and copy them to ./staticfiles, which nginx serv
 	$(COMPOSE) exec -T $(WEB) python manage.py collectstatic --noinput
 	@# Inside the container /app/staticfiles is a named volume, not the host
 	@# folder nginx reads from, so copy the collected files out to the host.
+	@# The copy runs as root in a throwaway container (same image, same volumes
+	@# as the web container) so root-owned files in ./staticfiles don't block it.
 	@mkdir -p staticfiles
-	docker cp $(WEB_CTR):/app/staticfiles/. ./staticfiles/
+	docker run --rm --volumes-from $(WEB_CTR) -v "$(CURDIR)/staticfiles:/host_static" \
+		$$(docker inspect -f '{{.Config.Image}}' $(WEB_CTR)) \
+		sh -c 'cp -a /app/staticfiles/. /host_static/ && chmod -R a+rX /host_static'
 	@echo "Static files synced to ./staticfiles"
 
 # ------------------------------------------------------------------------------
