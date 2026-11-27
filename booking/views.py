@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.utils import timezone
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.forms import PasswordChangeForm
+from django.db import transaction
 from datetime import datetime, timedelta
 from src.json_encoders import JsonResponse
 
@@ -20,6 +21,7 @@ from .forms import (
     ComputerBookingForm, LabSessionForm, RecurringSessionForm, 
     StudentRatingForm, UserProfileForm, AttendanceForm, BulkAttendanceForm
 )
+from .conflicts import computer_booking_conflict
 from .email_utils import (
     send_booking_approval_email, send_booking_rejection_email,
     send_session_approval_email, send_session_rejection_email,
@@ -178,24 +180,31 @@ def student_booking_view(request, lab_id, computer_id=None):
         computer = get_object_or_404(Computer, id=computer_id, lab=lab)
     
     if request.method == 'POST':
-        form = ComputerBookingForm(request.POST, lab_id=lab_id)
-        if form.is_valid():
-            booking = form.save(commit=False)
-            booking.student = request.user
-            booking.save()
-            
-            # Updated notification with proper reference to booking
-            admin_users = User.objects.filter(is_admin=True)
-            for admin in admin_users:
-                Notification.objects.create(
-                    user=admin,
-                    message=f"New computer booking: {booking.computer} by {request.user.username}",
-                    notification_type='new_booking',
-                    booking=booking  # Add direct reference to booking
-                )
-            notify_admins_new_request('computer_booking', booking)
+        # Lock the computer row so two people submitting at the same moment
+        # can't both pass the conflict check and double-book the same slot.
+        with transaction.atomic():
+            _lock_rows(Computer, request.POST.get('computer'))
+            form = ComputerBookingForm(request.POST, lab_id=lab_id, student=request.user)
+            if form.is_valid():
+                booking = form.save(commit=False)
+                booking.student = request.user
+                try:
+                    booking.save()
+                except ValidationError as e:
+                    form.add_error(None, ' '.join(e.messages))
+                else:
+                    # Updated notification with proper reference to booking
+                    admin_users = User.objects.filter(is_admin=True)
+                    for admin in admin_users:
+                        Notification.objects.create(
+                            user=admin,
+                            message=f"New computer booking: {booking.computer} by {request.user.username}",
+                            notification_type='new_booking',
+                            booking=booking  # Add direct reference to booking
+                        )
+                    notify_admins_new_request('computer_booking', booking)
 
-            return redirect('booking_success', booking_id=booking.id)
+                    return redirect('booking_success', booking_id=booking.id)
     else:
         initial_data = {}
         if computer:
@@ -227,6 +236,17 @@ def student_booking_view(request, lab_id, computer_id=None):
         'today': timezone.localdate().isoformat(),
     })
 
+def _lock_rows(model, pk):
+    """
+    Take a row lock (SELECT ... FOR UPDATE) on model[pk] for the current transaction.
+    Serialises concurrent bookings of the same computer/lab. No-op on SQLite.
+    """
+    try:
+        pk = int(pk)
+    except (TypeError, ValueError):
+        return
+    list(model.objects.select_for_update().filter(pk=pk).values_list('pk', flat=True))
+
 def _labs_with_stats():
     """Labs annotated with computer counts, for the lab picker on session forms."""
     from django.db.models import Count, Q
@@ -242,31 +262,32 @@ def lecturer_booking_view(request):
         return redirect('home')
     
     if request.method == 'POST':
-        form = LabSessionForm(request.POST)
-        if form.is_valid():
-            session = form.save(commit=False)
-            session.lecturer = request.user
-            
-            try:
-                session.save()
-                
-                # Updated notification with proper reference to lab session
-                admin_users = User.objects.filter(is_admin=True)
-                for admin in admin_users:
-                    Notification.objects.create(
-                        user=admin,
-                        message=f"New lab session request: {session.lab.name} by {request.user.username}",
-                        notification_type='session_booked',
-                        lab_session=session  # Add direct reference to session
-                    )
-                notify_admins_new_request('lab_session', session)
+        # Lock the lab row so concurrent requests can't double-book the lab.
+        with transaction.atomic():
+            _lock_rows(Lab, request.POST.get('lab'))
+            form = LabSessionForm(request.POST, lecturer=request.user)
+            if form.is_valid():
+                session = form.save(commit=False)
+                session.lecturer = request.user
 
-                messages.success(request, "Lab session request submitted for approval")
-                return redirect('home')
-            except ValidationError as e:
-                for field, errors in e.message_dict.items():
-                    for error in errors:
-                        messages.error(request, error)
+                try:
+                    session.save()
+                except ValidationError as e:
+                    form.add_error(None, ' '.join(e.messages))
+                else:
+                    # Updated notification with proper reference to lab session
+                    admin_users = User.objects.filter(is_admin=True)
+                    for admin in admin_users:
+                        Notification.objects.create(
+                            user=admin,
+                            message=f"New lab session request: {session.lab.name} by {request.user.username}",
+                            notification_type='session_booked',
+                            lab_session=session  # Add direct reference to session
+                        )
+                    notify_admins_new_request('lab_session', session)
+
+                    messages.success(request, "Lab session request submitted for approval")
+                    return redirect('home')
     else:
         form = LabSessionForm()
 
@@ -671,31 +692,31 @@ def recurring_booking_view(request):
         return redirect('home')
     
     if request.method == 'POST':
-        form = RecurringSessionForm(request.POST)
-        if form.is_valid():
-            recurring_session = form.save(commit=False)
-            recurring_session.lecturer = request.user
-            
-            try:
-                recurring_session.save()
-                
-                # Updated notification with proper type and reference
-                admin_users = User.objects.filter(is_admin=True)
-                for admin in admin_users:
-                    Notification.objects.create(
-                        user=admin,
-                        message=f"New recurring session request: {recurring_session.lab.name} - {recurring_session.title}",
-                        notification_type='recurring_session_created',  # Updated type
-                        recurring_session=recurring_session  # Add direct reference
-                    )
-                notify_admins_new_request('recurring_session', recurring_session)
+        with transaction.atomic():
+            _lock_rows(Lab, request.POST.get('lab'))
+            form = RecurringSessionForm(request.POST, lecturer=request.user)
+            if form.is_valid():
+                recurring_session = form.save(commit=False)
+                recurring_session.lecturer = request.user
 
-                messages.success(request, "Recurring session request submitted for approval")
-                return redirect('home')
-            except ValidationError as e:
-                for field, errors in e.message_dict.items():
-                    for error in errors:
-                        messages.error(request, error)
+                try:
+                    recurring_session.save()
+                except ValidationError as e:
+                    form.add_error(None, ' '.join(e.messages))
+                else:
+                    # Updated notification with proper type and reference
+                    admin_users = User.objects.filter(is_admin=True)
+                    for admin in admin_users:
+                        Notification.objects.create(
+                            user=admin,
+                            message=f"New recurring session request: {recurring_session.lab.name} - {recurring_session.title}",
+                            notification_type='recurring_session_created',  # Updated type
+                            recurring_session=recurring_session  # Add direct reference
+                        )
+                    notify_admins_new_request('recurring_session', recurring_session)
+
+                    messages.success(request, "Recurring session request submitted for approval")
+                    return redirect('home')
     else:
         form = RecurringSessionForm()
 
@@ -838,10 +859,16 @@ def bulk_approve_bookings_view(request):
         pending_bookings = ComputerBooking.objects.filter(is_approved=False, is_cancelled=False, end_time__gte=timezone.now())
         
         count = 0
-        for booking in pending_bookings:
+        skipped = []
+        for booking in pending_bookings.order_by('created_at'):
             booking.is_approved = True
-            booking.save()
-            
+            try:
+                booking.save()
+            except ValidationError:
+                # Overlaps a booking or session approved earlier in this loop/before
+                skipped.append(str(booking.computer))
+                continue
+
             # Create notification
             Notification.objects.create(
                 user=booking.student,
@@ -855,6 +882,8 @@ def bulk_approve_bookings_view(request):
             count += 1
         
         messages.success(request, f"{count} bookings approved successfully and confirmation emails sent")
+        if skipped:
+            messages.warning(request, f"{len(skipped)} booking(s) skipped because they overlap an approved booking or session: {', '.join(skipped)}")
     
     return redirect('admin_dashboard')
 
@@ -869,10 +898,15 @@ def bulk_approve_sessions_view(request):
         pending_sessions = LabSession.objects.filter(is_approved=False, end_time__gte=timezone.now())
         
         count = 0
-        for session in pending_sessions:
+        skipped = []
+        for session in pending_sessions.order_by('created_at'):
             session.is_approved = True
-            session.save()
-            
+            try:
+                session.save()
+            except ValidationError:
+                skipped.append(session.title)
+                continue
+
             # Create notification
             Notification.objects.create(
                 user=session.lecturer,
@@ -886,6 +920,8 @@ def bulk_approve_sessions_view(request):
             count += 1
         
         messages.success(request, f"{count} lab sessions approved successfully and confirmation emails sent")
+        if skipped:
+            messages.warning(request, f"{len(skipped)} session(s) skipped because they overlap an approved session: {', '.join(skipped)}")
     
     return redirect('admin_dashboard')
 
@@ -1911,7 +1947,12 @@ def assign_student_view(request):
             computer = Computer.objects.get(id=computer_id)
             start_time = timezone.make_aware(datetime.fromisoformat(start_time_str))
             end_time = timezone.make_aware(datetime.fromisoformat(end_time_str))
-            
+
+            conflict = computer_booking_conflict(computer, start_time, end_time, student=student)
+            if conflict:
+                messages.error(request, f"Cannot assign booking: {conflict}")
+                return redirect('admin_dashboard')
+
             # Create new booking
             booking = ComputerBooking.objects.create(
                 computer=computer,
